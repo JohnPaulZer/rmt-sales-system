@@ -1,6 +1,6 @@
-// Tailwind browser configuration: brand colors, font sizes, and font family.
-// Loaded after the Tailwind CDN script in sales.html.
-tailwind.config = {
+// Build-time configuration. Run npm run build:css after changing utility classes.
+module.exports = {
+  content: ['./sales.html', './js/*.js'],
   theme: {
     extend: {
       colors: {

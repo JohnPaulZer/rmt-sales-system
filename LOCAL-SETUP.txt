@@ -1,3 +1,6 @@
+DESKTOP INSTALLER: For offline installation without MongoDB or coding tools, use
+README-DESKTOP-OFFLINE.md. The notes below describe the older MongoDB SOURCE setup.
+
 Ricky's Meat Shop — local setup
 
 Everyday use: double-click the Ricky's Meat Shop desktop shortcut, or
@@ -95,4 +98,4 @@ Integration uses a temporary test database, deleted after the run.
 
 Environment overrides for node server.js: MONGODB_URI, MONGODB_DB, PORT.
 The server listens on localhost only. State request limit: 8 MB. Keep exported
-backups. Tailwind styling still requires the existing CDN internet connection.
+backups. Tailwind styles are now compiled locally; no CDN connection is needed.

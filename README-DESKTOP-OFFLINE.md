@@ -1,168 +1,97 @@
-# Desktop launch and offline usage guide
+﻿# Desktop installation and offline user guide
 
-This guide explains how staff can open Ricky's Meat Shop from the Windows desktop and how an administrator prepares the computer.
+The installer includes the application, Node.js runtime, dependencies, styles, images, Excel processing and an embedded SQLite database. The receiving computer needs **Windows 10/11 x64 (Intel/AMD) and a modern browser such as Edge**. It does not need MongoDB, npm, VS Code or coding tools. Internet is not needed to install the completed package or use the system.
 
-For the project structure and developer commands, see [README.md](README.md).
+## Install once on another desktop
 
-## What works automatically
+1. Copy `dist/RickysMeatShop-Setup-1.1.0-x64.exe` to a USB drive and then to the other computer. Copy the installer, not just a shortcut.
+2. Run the installer under the Windows account that will use the shop system. Follow the wizard and leave **Create a desktop shortcut** selected. This is a per-user installation; administrator access normally is not needed.
+3. Choose **Open Ricky's Meat Shop** at the end, or double-click the desktop shortcut.
+4. On first launch, choose a username and password in the setup window and confirm the password (8–256 characters). Closing setup without saving lets you finish next time. This configures the one shop account; the app itself has login only, no signup page.
+5. Your browser opens `http://127.0.0.1:3210`. Log in using the credentials you chose.
+6. A new installation has no shop records. Add stock or transfer records using the instructions below.
 
-Once setup is complete, **double-click the Ricky's Meat Shop desktop shortcut**. It starts the required local services and opens the browser. Staff do not need to open VS Code, run npm commands, or open MongoDB Compass each day.
+The package does not contain this developer computer's password or live database. It is currently unsigned, so Windows may show an unknown-publisher warning. Use only an installer you built or obtained from a trusted source. A companion `.sha256` checksum file is generated for verifying copies.
 
-**Offline limitation:** the application and database run on your computer, but the current interface still downloads Tailwind styling from the internet. Without that download, the layout and utility-based visibility of panels/dialogs may not work correctly. A previously cached copy is not a reliable offline installation. Full offline operation needs the styling packaged locally first.
+## Daily offline use
 
-## Daily startup
+1. Sign in to the same Windows account used during installation.
+2. Double-click **Ricky's Meat Shop**. It starts the local server/database in the background and opens your browser.
+3. Log in and work. No terminal commands or internet connection are needed.
+4. Check **Settings → Data & backups** for **Saved to local database** after changes.
+5. Export a backup regularly. Log out and confirm when finished.
 
-1. Turn on the computer and sign in to Windows.
-2. Double-click **Ricky's Meat Shop** on the desktop.
-3. Wait for the browser to open `http://localhost:3000`.
-4. Enter your configured username and password, then click **Log in**.
-5. After the brief success message, the login screen swipes upward in **0.8 seconds**, revealing the sales system.
+Repeated shortcut clicks reuse the running system. Closing the browser does not stop the background server or necessarily log you out. Windows shutdown stops it; the next launch reads the saved records.
 
-An existing valid login session opens the sales system directly, without showing the login screen or replaying the swipe on reload. There is no signup or registration page.
+Startup at Windows sign-in is optional: press **Windows + R**, enter `shell:startup`, and copy the installed shortcut there. Remove that copy to disable it. The installer does not enable this automatically.
 
-If the shortcut is unavailable, open the project folder and double-click **Start Sales.cmd**. Keep the project in its installed location so the desktop shortcut can find it.
+## Using the system
 
-`localhost` means this computer. The browser address is local; it is not a public website. Do not open `sales.html` directly.
-
-## What the launcher does
-
-1. Checks whether the sales app is already running and connected to its database.
-2. Reuses a running MongoDB instance, or starts the installed MongoDB server when needed.
-3. Starts the sales server in the background.
-4. Waits until the app and database are ready.
-5. Opens the app in your default browser.
-
-Opening the shortcut again reopens the running app. It does not reset inventory or create a fresh database on every launch.
-
-## Using the sales system
-
-After your first successful login in a browser, a skippable walkthrough introduces the app. Click **Let’s start**, then use **Next**, **Back**, or **Jump to a section**. **Skip tour** or Escape returns you to your work. The tour does not replay on a normal reload.
-
-To repeat it, open **Settings → Learn how to use the system → Start walkthrough**. The tour highlights the actual controls, explains all inventory table columns and row actions, and demonstrates adding a product to the sales cart. Its practice weight/cart example is separate from your real records. Finishing or skipping returns you to your previous section and preserves unfinished form entries.
-
-| Area | What to do |
+| Section | What to do |
 | --- | --- |
-| **Inventory & Stocks** | Review balances, search products, add products, receive deliveries, or edit stock. When receiving stock, enter the new amount received rather than the combined total. |
-| **Compute Sales** | Select products, enter quantities, review the calculated sale, and complete the transaction. |
-| **Sales & Stock Logs** | Review recorded activity and use available undo actions when needed. |
-| **Import Excel Files** | Choose a workbook, review its sheets, and select the appropriate import mode. |
-| **Export .xlsx** | Download a workbook backup of the current application data. |
-| **Sun/moon button** | Switch between light and dark mode. The browser remembers your choice. |
-| **Settings** | Change login details, set the default low-stock alert, check database status, or export a backup. |
+| Inventory & Stocks | Review stock, prices and alerts. Add a new product or select an existing product and enter only newly received boxes/kg. Row actions add, deduct, edit or delete that product. |
+| Compute Sales | Click a product's **Add weight**, enter kilograms, review the price, and click **Add to Sale**. Repeat as needed. Review the cart, discount and extra charge, then **Complete Sale** to deduct stock and record the transaction. |
+| Sales & Stock Logs | Review/filter activity. Check the selected record and confirmation carefully before using Undo. |
+| Import Excel Files | Load a workbook, inspect sheets/mappings, select the correct mode, then import. Saved original workbooks can be downloaded again. |
+| Settings | Manage login details, default low-stock alert, appearance, save status, backups and the walkthrough. |
 
-For Excel imports:
+The first login offers a skippable 28-step walkthrough. Replay it using **Settings → Start walkthrough**. Back, Next and the section selector let you move at your own pace. The practice cart does not change real records. Modal notifications require acknowledgement; Cancel leaves confirmation actions unapplied.
 
-- **Update Stock Balances** uses the latest recorded balances rather than adding historical snapshots together.
-- **Add New Delivery to Remaining Stock** adds incoming stock to existing balances. For RMT restock sheets, the import uses the new `ADD KILO` amount rather than adding the combined `TOTAL KILO` again.
-- **Replace Current Inventory** replaces stock after confirmation. Export a backup before using it.
+Change your login in **Settings → Login account**, supplying the current password. Leave both new-password fields blank to keep your password. Saving retains your session and requires other browser sessions to sign in again.
 
-Use **Import Selected Sheet** for a specific sheet or **Import All Sheets** for the workbook. Original workbooks can be selected and downloaded from the saved-workbook controls. **Clear All Data** also clears retained workbooks; it is not a routine startup or troubleshooting step.
+For ordinary Excel imports: **Update Stock Balances** uses the latest dated balances; **Add New Delivery to Remaining Stock** adds received quantities; **Replace Current Inventory** replaces stock after confirmation. For a delivery, select its sheet and use **Import Selected Sheet**. Calculate and save formulas in Excel first; imports use saved results.
 
-## Changing settings
+## Transfer records from the original MongoDB system
 
-Open the **Settings** tab after logging in.
+1. On the old computer, wait for saves to finish. Choose **Settings → Export backup** or **Export .xlsx**.
+2. Keep the exported workbook intact and copy it to the new computer.
+3. Install/open the desktop app and configure its login.
+4. Open **Import Excel Files**, select the exported workbook, choose **Replace Current Inventory** on the new empty installation, and click **Import All Sheets**. Review and confirm replacement.
+5. Check inventory, weights, prices, transaction logs and saved original workbooks. Wait for **Saved to local database**, then reload to verify persistence.
+6. Set the default low-stock preference again. Use the login chosen during setup. Workbook exports do not contain login details or global shop preferences.
 
-- **Login account:** edit the username and enter your current password. To change the password, enter the new password twice; otherwise leave both new-password fields blank. Click **Save login details**. Changes apply immediately. This browser stays signed in, and other browser sessions must log in again with the updated details.
-- **Inventory preferences:** choose a default low-stock alert in kilograms and click **Save preferences**. The default applies to new products entered manually. Existing products and Excel imports keep their own thresholds. Use **Reload settings** if another tab changed the preferences.
-- **Appearance:** use the sun/moon button to change the theme for this browser.
-- **Data & backups:** view save status, check the database connection, export a backup, or open Excel import. A successful connection check confirms availability; save status separately reports whether changes were saved.
+The old MongoDB database is unchanged and is not automatically migrated. Copying MongoDB database files into the desktop folder will not convert them to SQLite. Keep the old system and backup until you have checked the transfer. Each computer has independent records; different desktops do not automatically share or synchronize data.
 
-Login details and global shop preferences are not included in workbook exports. Keep a copy of the account configuration and a proper MongoDB backup for a full transfer.
+## Data location and full desktop backup
 
-## Logging out and closing
+Program files normally live in `%LOCALAPPDATA%\Programs\RickysMeatShop`. Your records are stored separately in **`%LOCALAPPDATA%\RickysMeatShop\data`**:
 
-Success notifications, errors, form validation warnings, and confirmations appear in modal dialogs. Click **OK** to acknowledge a notice. Confirmation dialogs offer **Cancel** and an action button; pressing **Escape** cancels the action or dismisses a notice. Multiple notifications appear one at a time. Routine progress such as “Saving” remains inline. Browser-controlled leave-page warnings still use the browser's own dialog.
+- `shop.sqlite`: inventory, sales/logs, retained workbooks and preferences.
+- `shop.sqlite-wal` and `shop.sqlite-shm`: database sidecar files when present.
+- `auth.json`: username and salted password hash.
+- `server.log`, `server-error.log`: startup diagnostics.
+- `server-process.json`: process tracking, not shop records.
 
-1. Click **Log out** in the header.
-2. Choose **Cancel** to keep working, or **Log out** to confirm.
-3. The app waits for queued saves before ending the session.
+Open the folder using **Start menu → Ricky's Meat Shop → Shop data folder** or paste the path in File Explorer. `%LOCALAPPDATA%` belongs to the current Windows user.
 
-If the app reports unsaved changes, use **Export .xlsx** to preserve a backup before reloading or closing. Closing the browser alone does not stop the background server or guarantee logout. Use the logout button on a shared computer.
+To preserve everything, including credentials and preferences, when moving between installed desktop versions:
 
-Windows shutdown stops the background processes. Saved MongoDB records remain on disk. Use the shortcut again after restarting Windows.
+1. Log out, close sales tabs, then run **Start menu → Ricky's Meat Shop → Stop Ricky's Meat Shop**. Confirm only after changes are saved.
+2. Copy the entire `data` folder to a separate backup drive. Do not copy a live database. Keep any SQLite sidecar files together with their database.
+3. Install the app on the destination and keep it stopped. Back up any existing destination records first.
+4. Restore `shop.sqlite`, any matching `shop.sqlite-wal`/`shop.sqlite-shm`, and `auth.json` into the destination data folder. Restore a coherent backup, not a mixture of different backups. Do not copy `server-process.json`. If replacing an existing database, move its database and sidecars together to a backup folder first, so old sidecars are not mixed with the restored file.
+5. Open the shortcut, use the restored login and check records/preferences.
 
-## First-time setup — administrator
+Keep backups containing login details private. The database is local but this application does not encrypt it. Regular workbook exports to another drive remain useful for recovery.
 
-These steps are needed once per computer, not every day. Use internet access during setup.
+## Updates, reinstalling and uninstalling
 
-1. Install Node.js with npm. The current dependencies require Node.js **20.19.0 or newer**.
-2. Install MongoDB Community Server in its normal Windows installation location.
-3. Copy the complete application folder to a permanent location.
-4. Open PowerShell in that folder and install the dependencies:
+Before an update, export a backup, log out, close sales tabs and use **Stop Ricky's Meat Shop** from the Start menu. Run the new installer under the same Windows account in the same installation folder. Setup refuses to update a running instance. Records and credentials are outside the program folder and remain intact.
 
-   ```powershell
-   npm ci
-   ```
-
-5. If `.local/auth.json` is missing, configure the login account:
-
-   ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File configure-login.ps1
-   ```
-
-   Enter the desired username and password when prompted. Running this again replaces the existing account; it does not add another user. Keep passwords separate from shared documentation.
-
-6. Create the desktop shortcut:
-
-   ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File install-shortcut.ps1
-   ```
-
-7. Double-click the shortcut and verify login, inventory access, and export.
-
-If the project is moved, rerun the shortcut installer from its new folder. After changing the account, restart the web server. On a dedicated shop computer, restarting Windows and opening the shortcut is a straightforward way to apply that change.
-
-## Optional: open automatically when Windows starts
-
-The current launcher starts services automatically **when opened**. It is not already configured to launch at Windows sign-in.
-
-To enable that behavior for the current Windows user:
-
-1. Finish setup and verify that the desktop shortcut works.
-2. Press **Windows + R**.
-3. Enter `shell:startup` and press Enter.
-4. Copy the **Ricky's Meat Shop** desktop shortcut into that Startup folder.
-
-On the next Windows sign-in, the shortcut will start the app and open the browser. The normal application login is still required when no valid session exists. To disable automatic startup, remove only the copied shortcut from the Startup folder.
-
-These instructions do not change the computer's startup settings by themselves.
-
-## Preparing for genuinely offline use
-
-Before relying on the system without internet, a developer needs to replace the Tailwind CDN script in `sales.html` with a local, generated CSS file. The generated styles must include classes created dynamically by the JavaScript files. This preparation has **not** been performed by writing this guide.
-
-After that change, verify the complete workflow with internet disconnected and no cached external assets:
-
-1. Start from the desktop shortcut.
-2. Log in and check that tabs, dialogs, and both themes display correctly.
-3. Confirm existing inventory loads.
-4. Test stock updates, sales, and Excel import/export using test data.
-5. Log out, reopen the app, and confirm test changes persisted.
-
-The computer must already have Node.js, MongoDB, application dependencies, and a configured account. The app must use a local MongoDB connection; a remote database would still need network access.
-
-## Backups and moving to another computer
-
-- Regularly click **Export .xlsx** and keep a dated copy outside the project folder, such as on a backup drive.
-- An application export includes current inventory, logs, source sheets, and a hidden backup of original workbooks and metadata. Use **Import All Sheets** to restore an app export; confirm the intended import mode before proceeding.
-- Keep `.local/auth.json` if preserving the login account. Workbook exports do not contain the login account or installed application files.
-- When the launcher manages MongoDB, database files are in `.local/mongodb`. If MongoDB was already running as a Windows service, it may use another data directory. Copying the project alone may therefore not copy the database.
-- For a complete database transfer, have the administrator make a proper MongoDB backup. Do not copy live database files while MongoDB is writing to them.
-- Browser backups and theme settings belong to that browser profile. Do not rely on them to move records to another computer.
+Uninstall using Windows **Installed apps** after stopping the system. Uninstall intentionally preserves the data folder. Reinstalling under the same Windows account reuses the saved account and records. Manually deleting the data folder resets both; do that only intentionally after making a backup.
 
 ## Troubleshooting
 
 | Problem | What to check |
 | --- | --- |
-| Shortcut no longer works | The project may have moved. Recreate the shortcut using `install-shortcut.ps1`. |
-| Node.js or dependencies missing | Complete the one-time installation steps. |
-| MongoDB cannot start | Confirm MongoDB is installed and inspect `.local/mongodb.log`. |
-| Port 3000 is in use | Another process may be using the app's port. Have the administrator identify it; do not end unrelated programs. |
-| Browser cannot connect | Open the desktop shortcut first and wait for startup. Then use `http://localhost:3000`. |
-| Layout looks incomplete without internet | The Tailwind CDN dependency is still present. See the offline preparation section. |
-| Incorrect password | Check the configured credentials. After repeated failed attempts, wait one minute before retrying. |
-| Login account missing or invalid | The administrator should restore `.local/auth.json` or run `configure-login.ps1`, then restart the server. |
-| Records seem missing | Confirm the same MongoDB instance and database are being used. Do not clear data or import sample records as a fix. |
-| Unsaved changes or a leave-page warning | Export a backup before reloading; check the database connection and consult the administrator. |
+| Copied shortcut does not work elsewhere | Install the complete EXE on that computer. Shortcuts only point to installed files. |
+| Browser cannot connect | Open the shortcut first and wait. Review `server-error.log` in the data folder. |
+| Port is in use | Port 3210 must be available. Stop the conflicting app; this launcher does not open a different installation's database. |
+| Installer says the system is running | Log out and use the Start menu Stop entry. Closing only the browser is insufficient. |
+| First-run setup appears again | Setup was cancelled or you are using a different Windows account/data folder. |
+| Records seem missing | Check the Windows account and address. The old MongoDB source app at port 3000 is separate from the desktop app at port 3210. |
+| Save fails / unsaved warning | Export a backup before reloading; check free disk space and database status. |
+| Password forgotten | Restore a known account backup while stopped or ask the administrator for account recovery. Reinstalling does not reset the password. |
+| Installer cannot run | This build targets Windows 10/11 x64, not macOS, Linux, 32-bit Windows or native ARM. |
 
-Startup errors appear in a dialog and may also be written to `.local/launcher-error.log`. Background server output is in `.local/server.log` and `.local/server-error.log`.
+For source development and rebuilding the installer, see [README.md](README.md).

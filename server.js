@@ -1,11 +1,11 @@
 'use strict';
 const express = require('express');
-const { MongoClient } = require('mongodb');
+const { createStorage } = require('./storage');
 const path = require('node:path');
 const { installAuth } = require('./auth');
 const app = express();
 const port = Number(process.env.PORT || 3000);
-const client = new MongoClient(process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017', { serverSelectionTimeoutMS: 5000 });
+const client = createStorage();
 app.use((req, res, next) => {
   const allowed = new Set([`localhost:${port}`, `127.0.0.1:${port}`]);
   if (!allowed.has(req.headers.host)) return res.sendStatus(403);
@@ -18,14 +18,19 @@ require('./settings')(app, client, requireLogin);
 app.get('/api/health', async (req, res) => {
   try {
     await client.db().command({ ping: 1 });
-    res.json({ app: 'rmt-sales', ready: true });
+    res.json({ app: 'rmt-sales', ready: true, storage: process.env.RMT_STORAGE === 'sqlite' ? 'sqlite' : 'mongodb', instance: process.env.RMT_INSTANCE || null });
   } catch { res.status(503).json({ app: 'rmt-sales', ready: false }); }
 });
 app.use('/api/state', requireLogin);
 const collection = () => client.db(process.env.MONGODB_DB || 'sales').collection('app_state');
 app.get('/api/state', async (req, res) => {
-  try { const doc = await collection().findOne({ _id: 'main' }); res.json({ state: doc?.state || null, revision: doc?.revision || 0 }); }
-  catch { res.status(503).json({ error: 'Local MongoDB is unavailable.' }); }
+  try {
+    const doc = await collection().findOne({ _id: 'main' });
+    // A new desktop installation must not seed sample stock or import stale browser data.
+    const empty = process.env.RMT_STORAGE === 'sqlite' ? { inventory: [], logs: [], workbookArchives: [] } : null;
+    res.json({ state: doc?.state || empty, revision: doc?.revision || 0 });
+  }
+  catch { res.status(503).json({ error: 'The local database is unavailable.' }); }
 });
 app.put('/api/state', async (req, res) => {
   const { state, revision } = req.body || {};
@@ -38,10 +43,9 @@ app.put('/api/state', async (req, res) => {
       if (!result.matchedCount) return res.status(409).json({ error: 'Data changed in another tab. Export your changes, then reload.' });
     }
     res.json({ revision: revision + 1 });
-  } catch (err) { res.status(err.code === 11000 ? 409 : 503).json({ error: err.code === 11000 ? 'Data changed in another tab. Export your changes, then reload.' : 'MongoDB save failed. Your browser backup is still available.' }); }
+  } catch (err) { res.status(err.code === 11000 ? 409 : 503).json({ error: err.code === 11000 ? 'Data changed in another tab. Export your changes, then reload.' : 'Database save failed. Your browser backup is still available.' }); }
 });
-app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'sales.html')));
-app.get('/sales.html', (req, res) => res.sendFile(path.join(__dirname, 'sales.html')));
-app.get('/tailwind.config.js', (req, res) => res.sendFile(path.join(__dirname, 'tailwind.config.js')));
+app.get('/', (req, res) => res.sendFile('sales.html', { root: __dirname }));
+app.get('/sales.html', (req, res) => res.sendFile('sales.html', { root: __dirname }));
 for (const dir of ['js', 'css', 'assets']) app.use('/' + dir, express.static(path.join(__dirname, dir)));
-client.connect().then(() => app.listen(port, '127.0.0.1', () => console.log(`RMT ready: http://localhost:${port} (MongoDB database: ${process.env.MONGODB_DB || 'sales'})`))).catch(err => { console.error('Start MongoDB first (use start-local.ps1).', err.message); process.exitCode = 1; });
+client.connect().then(() => app.listen(port, '127.0.0.1', () => console.log(`RMT ready: http://localhost:${port} (${process.env.RMT_STORAGE === 'sqlite' ? 'SQLite' : 'MongoDB'})`))).catch(err => { console.error('The database could not start.', err.message); process.exitCode = 1; });

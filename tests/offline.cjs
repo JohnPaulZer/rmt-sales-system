@@ -1,0 +1,112 @@
+'use strict';
+const { chromium } = require('@playwright/test');
+const { spawn } = require('node:child_process');
+const { once } = require('node:events');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { saveCredentials } = require('../auth');
+
+(async () => {
+  const root = process.env.RMT_TEST_APP_DIR || path.resolve(__dirname, '..');
+  const node = fs.existsSync(path.join(root, 'runtime/node.exe')) ? path.join(root, 'runtime/node.exe') : process.execPath;
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'rmt-offline-'));
+  const auth = path.join(data, 'auth.json'), base = 'http://127.0.0.1:3047';
+  saveCredentials('offline-owner', 'offline-test-password', auth);
+  let server, browser;
+  const start = async () => {
+    server = spawn(node, [path.join(root, 'server.js')], { windowsHide: true, env: { ...process.env, RMT_STORAGE: 'sqlite', RMT_DATA_DIR: data, RMT_AUTH_FILE: auth, PORT: '3047' }, stdio: ['ignore', 'pipe', 'pipe'] });
+    let stderr = ''; server.stderr.on('data', chunk => stderr += chunk);
+    await Promise.race([once(server.stdout, 'data'), once(server, 'exit').then(() => { throw new Error(stderr); })]);
+  };
+  const stop = async () => { if (server && server.exitCode === null) { const ended = once(server, 'exit'); server.kill(); await ended; } };
+  try {
+    await start();
+    assert.equal((await (await fetch(base + '/api/health')).json()).storage, 'sqlite');
+    assert.equal((await fetch(base + '/api/state')).status, 401);
+    browser = await chromium.launch({ channel: 'msedge', headless: true });
+    const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+    const external = [], errors = [];
+    await context.route('**/*', route => {
+      if (new URL(route.request().url()).origin === base) return route.continue();
+      external.push(route.request().url()); return route.abort();
+    });
+    const page = await context.newPage(); page.on('pageerror', error => errors.push(error.message));
+    await require('./dialog-helpers.cjs')(page);
+    const login = async password => {
+      assert.equal((await page.goto(base)).status(), 200, 'Installed page must be served even from a parent folder beginning with a dot');
+      await page.locator('#loginUsername').fill('offline-owner');
+      await page.locator('#loginPassword').fill(password); await page.locator('#loginSubmit').click();
+      await page.waitForFunction(() => !document.getElementById('salesSystem').inert);
+    };
+    const saved = () => page.evaluate(() => LocalDatabase.flush());
+    const state = async () => (await context.request.get(base + '/api/state')).json();
+    await login('offline-test-password'); await saved();
+    assert.deepEqual((await state()).state.inventory, [], 'A fresh desktop must start without sample or browser-backup stock');
+    assert.equal(await page.locator('#saleKgModal').isVisible(), false, 'Locally built hidden utility must work');
+    assert.equal(await page.locator('#salesSystem header').evaluate(el => getComputedStyle(el).position), 'sticky');
+    await page.locator('#inputName').selectOption('KASIM');
+    await page.locator('#inputKgs').fill('20'); await page.locator('#inputPrice').fill('250');
+    await page.locator('#btnSaveItem').click();
+    await page.locator('[data-tab="sales"]').click();
+    await page.locator('[data-action="open-sale-kg"]').first().click();
+    await page.locator('#saleKgInput').fill('2'); await page.locator('#saleKgSubmitBtn').click();
+    await page.locator('#btnCompleteSale').click();
+    await page.locator('#receiptModal').waitFor({ state: 'visible' }); await saved();
+    let current = await state();
+    assert.equal(current.state.inventory.find(item => item.name === 'KASIM').kgs, 18);
+    assert.ok(current.state.logs.some(log => log.type === 'sale'));
+    await page.reload(); await page.waitForFunction(() => !document.getElementById('salesSystem').inert);
+    await page.locator('[data-tab="settings"]').click();
+    const settings = await (await context.request.get(base + '/api/settings')).json();
+    assert.equal((await context.request.put(base + '/api/settings', { headers: { Origin: base }, data: { settings: { lowStockThreshold: 15 }, revision: settings.revision } })).status(), 200);
+    const staleSettings = await context.request.put(base + '/api/settings', { headers: { Origin: base }, data: { settings: { lowStockThreshold: 1 }, revision: settings.revision } });
+    assert.equal(staleSettings.status(), 409);
+    current = await state();
+    const competing = await Promise.all([1, 2].map(() => context.request.put(base + '/api/state', { headers: { Origin: base }, data: current })));
+    assert.deepEqual(competing.map(r => r.status()).sort(), [200, 409]);
+    await page.reload(); await page.waitForFunction(() => !document.getElementById('salesSystem').inert);
+    await page.locator('[data-tab="import"]').click();
+    await page.locator('#excelFileInput').setInputFiles(path.join(__dirname, 'fixtures/rmt.xlsx'));
+    await page.locator('#importFileName').filter({ hasText: 'rmt.xlsx' }).waitFor();
+    await page.locator('#importMode').selectOption('replace');
+    await page.locator('#btnImportAllSheets').click(); await page.locator('#confirmOkBtn').click();
+    await page.waitForFunction(() => inventory.length === 20); await saved();
+    const downloadEvent = page.waitForEvent('download'); await page.locator('#btnExportExcel').click();
+    const backup = await downloadEvent, backupPath = path.join(data, 'backup.xlsx'); await backup.saveAs(backupPath);
+    const exported = (await state()).state;
+    // Clear the test database, then verify that the app's own workbook restores all records.
+    current = await state();
+    await context.request.put(base + '/api/state', { headers: { Origin: base }, data: { revision: current.revision, state: { inventory: [], logs: [], workbookArchives: [] } } });
+    await page.reload(); await page.waitForFunction(() => !document.getElementById('salesSystem').inert);
+    await page.locator('[data-tab="import"]').click();
+    await page.locator('#excelFileInput').setInputFiles(backupPath);
+    await page.locator('#importFileName').filter({ hasText: 'backup.xlsx' }).waitFor();
+    await page.locator('#importMode').selectOption('replace');
+    await page.locator('#btnImportAllSheets').click(); await page.locator('#confirmOkBtn').click();
+    await page.waitForFunction(() => inventory.length === 20); await saved();
+    const restored = (await state()).state;
+    assert.equal(restored.workbookArchives.length, exported.workbookArchives.length);
+    assert.equal(restored.inventory.length, exported.inventory.length);
+    assert.equal(restored.inventory.find(i => i.name === 'KASIM').kgs, exported.inventory.find(i => i.name === 'KASIM').kgs);
+    assert.ok(restored.logs.length >= exported.logs.length);
+    assert.equal((await context.request.post(base + '/api/auth/account', { headers: { Origin: base }, data: { username: 'offline-owner', currentPassword: 'offline-test-password', newPassword: 'changed-test-password', confirmPassword: 'changed-test-password' } })).status(), 200);
+    await stop(); await start();
+    await login('changed-test-password'); await saved();
+    assert.equal((await state()).state.inventory.length, 20);
+    assert.equal((await (await context.request.get(base + '/api/settings')).json()).settings.lowStockThreshold, 15);
+    await page.locator('[data-tab="settings"]').click(); await page.locator('#startWalkthrough').click();
+    await page.locator('#walkthroughJump').selectOption({ label: 'Inventory table' });
+    await page.locator('#walkthroughNext').waitFor({ state: 'visible' });
+    await page.locator('#walkthroughSkip').click();
+    assert.deepEqual(external, [], 'No external network requests are needed'); assert.deepEqual(errors, []);
+    assert.ok(fs.statSync(path.join(data, 'shop.sqlite')).size > 0);
+    console.log('PASS: offline local assets, login, stock/sale, SQLite conflicts, Excel import/export/restore, settings, changed password, restart persistence, and walkthrough.');
+  } finally {
+    if (browser) await browser.close(); await stop();
+    // Only the known directory created by this test is removed.
+    assert.ok(data.startsWith(path.join(os.tmpdir(), 'rmt-offline-')));
+    fs.rmSync(data, { recursive: true, force: true });
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });
