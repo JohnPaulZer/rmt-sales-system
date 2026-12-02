@@ -1,0 +1,44 @@
+const {chromium}=require('@playwright/test');const {spawn}=require('child_process');const {MongoClient}=require('mongodb');const assert=require('assert/strict');
+(async()=>{
+const db='rmt_test_'+Date.now();const server=spawn(process.execPath,['server.js'],{env:{...process.env,PORT:'3001',MONGODB_DB:db},stdio:'pipe'});
+let browser;
+try {
+ await new Promise((resolve,reject)=>{server.stdout.once('data',resolve);server.once('error',reject);server.once('exit',()=>reject(new Error('server exited')))});
+ browser=await chromium.launch({channel:'msedge',headless:true});const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('http://localhost:3001');await page.waitForFunction(()=>document.querySelector('#databaseStatus').textContent==='Saved to local MongoDB');
+ assert.equal(await page.locator('#inputName option').count(),26);
+ await page.locator('[data-tab="import"]').click();await page.locator('#excelFileInput').setInputFiles('tests/fixtures/rmt.xlsx');await page.locator('#importFileName').filter({hasText:'rmt.xlsx'}).waitFor();
+ await page.locator('#importMode').selectOption('replace');await page.locator('#btnImportAllSheets').click();await page.locator('#confirmOkBtn').click();await page.waitForFunction(()=>document.querySelector('#kpiItems').textContent==='20');await page.waitForFunction(()=>document.querySelector('#databaseStatus').textContent==='Saved to local MongoDB');
+ await page.reload();await page.waitForFunction(()=>document.querySelector('#kpiItems').textContent==='20');
+ await page.locator('#inventorySheetFilter').selectOption('RMT');assert.ok((await page.locator('#inventoryTableBody').textContent()).includes('47.985'));
+ await page.locator('[data-tab="import"]').click();await page.locator('#excelFileInput').setInputFiles('tests/fixtures/inventory.xlsx');await page.locator('#importFileName').filter({hasText:'inventory.xlsx'}).waitFor();await page.locator('#btnImportAllSheets').click();await page.waitForFunction(()=>document.querySelector('#databaseStatus').textContent==='Saved to local MongoDB');
+ const response=await page.request.get('http://localhost:3001/api/state');const data=await response.json();assert.equal(data.state.inventory.length,25);assert.equal(data.state.workbookArchives.length,2);
+ await page.locator('[data-tab="inventory"]').click();
+ await page.locator('#inventorySheetFilter').selectOption('');
+ await page.locator('#inputName').selectOption('KASIM');
+ await page.locator('#inputKgs').fill('5.125');
+ assert.ok((await page.locator('#stockAdditionHint').textContent()).includes('116.315'));
+ await page.locator('#btnSaveItem').click();
+ await page.waitForFunction(()=>document.querySelector('#databaseStatus').textContent==='Saved to local MongoDB');
+ await page.reload();await page.waitForFunction(()=>document.querySelector('#kpiItems').textContent==='25');
+ let after=await (await page.request.get('http://localhost:3001/api/state')).json();
+ assert.equal(after.state.inventory.find(i=>i.name==='KASIM').kgs,116.315);
+ assert.equal(after.state.logs[0].type,'add');
+ await page.locator('[data-tab="logs"]').click();await page.locator('[data-action="undo-log"]').first().click();await page.locator('#confirmOkBtn').click();
+ await page.waitForFunction(()=>document.querySelector('#databaseStatus').textContent==='Saved to local MongoDB');
+ after=await (await page.request.get('http://localhost:3001/api/state')).json();
+ assert.equal(after.state.inventory.find(i=>i.name==='KASIM').kgs,111.19);
+ const XLSX=require('../js/vendor/xlsx.full.min.js');
+ const delivery=XLSX.utils.book_new();XLSX.utils.book_append_sheet(delivery,XLSX.utils.aoa_to_sheet([['ITEMS','WEIGHT','PRICE','AMOUNT','ADD KILO','TOTAL KILO'],['KASIM',111.19,250,27797.5,7.5,118.69]]),'Delivery');
+ const fileData=Buffer.from(XLSX.write(delivery,{type:'array',bookType:'xlsx'}));
+ await page.locator('[data-tab="import"]').click();await page.locator('#excelFileInput').setInputFiles({name:'new-delivery.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:fileData});
+ await page.locator('#importFileName').filter({hasText:'new-delivery.xlsx'}).waitFor();await page.locator('#importMode').selectOption('add');await page.locator('#btnImportCurrentSheet').click();
+ await page.waitForFunction(()=>document.querySelector('#databaseStatus').textContent==='Saved to local MongoDB');
+ after=await (await page.request.get('http://localhost:3001/api/state')).json();assert.equal(after.state.inventory.find(i=>i.name==='KASIM').kgs,118.69);assert.equal(after.state.inventory.length,25);
+ await page.locator('[data-tab="import"]').click();await page.locator('#btnImportCurrentSheet').click();await page.waitForFunction(()=>document.querySelector('#databaseStatus').textContent==='Saved to local MongoDB');
+ after=await (await page.request.get('http://localhost:3001/api/state')).json();assert.equal(after.state.inventory.find(i=>i.name==='KASIM').kgs,118.69);
+ const conflict=await page.request.put('http://localhost:3001/api/state',{data:{state:data.state,revision:0}});assert.equal(conflict.status(),409);
+ const download=page.waitForEvent('download');await page.locator('#btnExportExcel').click();const file=await download;assert.ok(file.suggestedFilename().endsWith('.xlsx'));
+ assert.deepEqual(errors,[]);console.log('PASS: browser import, product dropdown, unique products, stock additions, undo, exact weight display, MongoDB persistence after reload, export download, revision conflict.');
+} finally {if(browser)await browser.close();server.kill();const client=new MongoClient('mongodb://127.0.0.1:27017');await client.connect();await client.db(db).dropDatabase();await client.close();}
+})().catch(e=>{console.error(e);process.exitCode=1});

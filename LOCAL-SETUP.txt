@@ -1,0 +1,80 @@
+Ricky's Meat Shop — local setup
+
+Everyday use: double-click the Ricky's Meat Shop desktop shortcut, or
+double-click Start Sales.cmd in this folder. No VS Code or terminal commands
+are needed. Pin the desktop shortcut to Start for a single-click launch.
+The launcher starts MongoDB and the app in the background, waits for the
+database connection, and opens http://localhost:3000 in your default browser.
+Clicking it again reopens the running app without starting another server.
+Closing the browser leaves the app running. After a reboot, use the shortcut again.
+Your existing MongoDB records are loaded; launching does not reset any data.
+
+One-time setup on a new computer: install Node.js and MongoDB Community Server,
+then run npm install in this folder. To create or repair the desktop shortcut:
+powershell -NoProfile -ExecutionPolicy Bypass -File install-shortcut.ps1
+Run this again if you move the project folder. Keep .local/mongodb with the app
+when it contains your database; an existing MongoDB service uses its own storage.
+Background server logs: .local/server.log and .local/server-error.log.
+Startup errors appear in a dialog and in .local/launcher-error.log.
+
+Developer start from this folder: npm run start:local
+Open http://localhost:3000 (opening sales.html directly does not connect to MongoDB).
+MongoDB Compass connection: mongodb://127.0.0.1:27017/
+Database: sales. Collection: app_state. Document: main.
+
+The launcher uses an existing listener on port 27017 when available. Otherwise
+it starts an installed, working mongod executable, bound to 127.0.0.1, storing
+data in this project's .local/mongodb folder. Logs: .local/mongodb.log.
+Keep this folder when moving the application. Do not delete it to reset the UI.
+The Windows MongoDB service is not modified. The local mongod process stays
+running after the web server stops. Restart the launcher after rebooting.
+
+The app saves inventory, sales logs, and original workbook bytes together in
+one atomic MongoDB state document. Concurrent edits from another tab are
+rejected instead of silently overwriting them. Check the save-status message.
+Browser backup is retained if a database save fails; export before reloading.
+An empty database imports browser data from the same localhost origin.
+Data previously saved by opening sales.html directly is in a different browser
+origin: export it from that page and import the workbook at localhost:3000.
+
+Excel workflow
+Choose Import Excel and upload a workbook. Update Stock Balances consolidates
+all dated snapshots into one product using its latest recorded remaining balance.
+It does not sum historical snapshots. Original sheets remain available in full.
+Use Add New Delivery to Remaining Stock and Import Selected Sheet for receipts.
+For RMT restock sheets only ADD KILO is added, not the already-combined TOTAL KILO.
+Previously imported source rows are skipped to prevent counting a delivery twice.
+Replace asks before replacing all current stock. Originals and logs are retained.
+Clear All Data also clears saved workbooks.
+
+Add Product / Receive Stock also updates an existing product instead of duplicating
+it. Select the product, enter the NEW boxes/weight, and click Add Stock. The form
+shows remaining + received = total. Stock additions are recorded in the logs and
+can be undone. Edit changes the balance itself. Names match ignoring case and
+extra spaces; different product names are not assumed to refer to the same cut.
+
+Original files are retained unchanged, including formatting and formulas.
+Use the saved-workbook selector to view every row or download an exact copy.
+Active inventory uses stored formula results, preserves decimal precision,
+negative balances, blanks, categories, and per-box pricing. Missing quantities
+display as a dash. Formula results must be calculated in Excel before import.
+Historical totals and notes are preserved as source data, not saleable products.
+
+Exports contain Current Inventory, RMT Remaining Stock, Sales & Stock Logs,
+source-sheet values, a Source Index, and a hidden backup of original workbooks
+and app metadata. Source-sheet copies show saved values; the exact originals
+retain formulas and formatting. Re-import an app export using Import All Sheets
+to restore current records without duplicating source snapshots. The RMT report's
+ADD/LESS columns show net changes since import, not gross daily movement.
+Current Inventory is authoritative when re-importing an app export.
+
+The product dropdown contains 25 exact names from the supplied files and expands
+with imported products. Stock and prices are entered separately for new products.
+
+Checks: npm test
+Browser/database integration: node tests/integration.cjs
+Integration uses a temporary test database, deleted after the run.
+
+Environment overrides for node server.js: MONGODB_URI, MONGODB_DB, PORT.
+The server listens on localhost only. State request limit: 8 MB. Keep exported
+backups. Tailwind styling still requires the existing CDN internet connection.

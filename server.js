@@ -1,0 +1,37 @@
+'use strict';
+const express = require('express');
+const { MongoClient } = require('mongodb');
+const path = require('node:path');
+const app = express();
+const port = Number(process.env.PORT || 3000);
+const client = new MongoClient(process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017', { serverSelectionTimeoutMS: 5000 });
+app.use((req, res, next) => {
+  const allowed = new Set([`localhost:${port}`, `127.0.0.1:${port}`]);
+  if (!allowed.has(req.headers.host)) return res.sendStatus(403);
+  if (req.headers.origin && ![`http://localhost:${port}`, `http://127.0.0.1:${port}`].includes(req.headers.origin)) return res.sendStatus(403);
+  res.set('Cache-Control', 'no-store'); next();
+});
+app.use(express.json({ limit: '8mb' }));
+const collection = () => client.db(process.env.MONGODB_DB || 'sales').collection('app_state');
+app.get('/api/state', async (req, res) => {
+  try { const doc = await collection().findOne({ _id: 'main' }); res.json({ state: doc?.state || null, revision: doc?.revision || 0 }); }
+  catch { res.status(503).json({ error: 'Local MongoDB is unavailable.' }); }
+});
+app.put('/api/state', async (req, res) => {
+  const { state, revision } = req.body || {};
+  if (!state || !Array.isArray(state.inventory) || !Array.isArray(state.logs) || !Array.isArray(state.workbookArchives) || !Number.isInteger(revision) || revision < 0) return res.status(400).json({ error: 'Invalid application data.' });
+  try {
+    if (revision === 0) {
+      await collection().insertOne({ _id: 'main', revision: 1, state, updatedAt: new Date() });
+    } else {
+      const result = await collection().updateOne({ _id: 'main', revision }, { $set: { state, updatedAt: new Date() }, $inc: { revision: 1 } });
+      if (!result.matchedCount) return res.status(409).json({ error: 'Data changed in another tab. Export your changes, then reload.' });
+    }
+    res.json({ revision: revision + 1 });
+  } catch (err) { res.status(err.code === 11000 ? 409 : 503).json({ error: err.code === 11000 ? 'Data changed in another tab. Export your changes, then reload.' : 'MongoDB save failed. Your browser backup is still available.' }); }
+});
+app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'sales.html')));
+app.get('/sales.html', (req, res) => res.sendFile(path.join(__dirname, 'sales.html')));
+app.get('/tailwind.config.js', (req, res) => res.sendFile(path.join(__dirname, 'tailwind.config.js')));
+for (const dir of ['js', 'css', 'assets']) app.use('/' + dir, express.static(path.join(__dirname, dir)));
+client.connect().then(() => app.listen(port, '127.0.0.1', () => console.log(`RMT ready: http://localhost:${port} (MongoDB database: ${process.env.MONGODB_DB || 'sales'})`))).catch(err => { console.error('Start MongoDB first (use start-local.ps1).', err.message); process.exitCode = 1; });

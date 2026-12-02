@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ricky's Meat Shop | Inventory &amp; Sales</title>
+  <link rel="icon" type="image/png" href="assets/rickys-meat-shop-logo.png" />
+  <meta name="theme-color" content="#c91f30" />
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS for Excel (.xlsx / .xls / .csv) Import & Export -->
+  <script src="js/vendor/xlsx.full.min.js"></script>
+  <!-- Brand colors and typography -->
+  <script src="tailwind.config.js"></script>
+  <!-- Custom layout and responsive styles -->
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="magenta-orb-grid text-stone-800 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Top Navigation Header -->
+  <header class="bg-white border-t-4 border-t-accent-500 border-b border-stone-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <img src="assets/rickys-meat-shop-logo.png" alt="Ricky's Meat Shop logo" width="80" height="80" class="w-20 h-20 rounded-2xl bg-stone-950 object-contain p-1 shrink-0 ring-1 ring-accent-200" />
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold text-stone-900 leading-tight">Ricky’s Meat Shop</h1>
+          <p class="text-xs text-stone-500 mt-1">Inventory &amp; Sales</p>
+        </div>
+      </div>
+
+      <!-- Quick Action Buttons -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          id="btnLoadSample"
+          type="button"
+          class="px-3 py-2 text-xs sm:text-sm font-medium text-stone-700 bg-stone-100 hover:bg-stone-200 rounded-xl transition cursor-pointer"
+          title="Load sample meat/goods inventory"
+        >
+          Sample Data
+        </button>
+        <button
+          id="btnExportExcel"
+          type="button"
+          class="px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-stone-900 hover:bg-stone-800 rounded-xl shadow-sm transition flex items-center gap-1.5 cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          Export .xlsx
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex gap-1 overflow-x-auto border-t border-stone-100 pt-1">
+      <button
+        type="button"
+        data-tab="inventory"
+        class="tab-btn px-4 py-2.5 text-sm font-semibold rounded-t-xl border-b-2 transition whitespace-nowrap cursor-pointer"
+      >
+        Inventory &amp; Stocks
+      </button>
+      <button
+        type="button"
+        data-tab="sales"
+        class="tab-btn px-4 py-2.5 text-sm font-semibold rounded-t-xl border-b-2 transition whitespace-nowrap cursor-pointer flex items-center gap-1.5"
+      >
+        Compute Sales
+        <span id="cartBadge" class="hidden px-1.5 py-0.5 text-xs font-bold bg-brand-600 text-white rounded-full">0</span>
+      </button>
+      <button
+        type="button"
+        data-tab="logs"
+        class="tab-btn px-4 py-2.5 text-sm font-semibold rounded-t-xl border-b-2 transition whitespace-nowrap cursor-pointer"
+      >
+        Sales &amp; Stock Logs
+      </button>
+      <button
+        type="button"
+        data-tab="import"
+        class="tab-btn px-4 py-2.5 text-sm font-semibold rounded-t-xl border-b-2 transition whitespace-nowrap cursor-pointer"
+      >
+        Import Excel Files
+      </button>
+    </nav>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 space-y-6">
+
+    <span id="databaseStatus" hidden></span>
+    <!-- KPI Summary Cards -->
+    <section class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+      <div class="bg-white rounded-2xl p-4 border border-stone-200 shadow-sm">
+        <p class="text-xs font-medium text-stone-500 tracking-wide">Total Items</p>
+        <p id="kpiItems" class="text-2xl font-bold text-stone-900 mt-1">0</p>
+        <p id="kpiLowCount" class="text-xs text-amber-600 mt-0.5 font-medium">0 low kg</p>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-stone-200 shadow-sm">
+        <p class="text-xs font-medium text-stone-500 tracking-wide">Boxes</p>
+        <p id="kpiBoxes" class="text-2xl font-bold text-brand-600 mt-1">0</p>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-stone-200 shadow-sm col-span-2 sm:col-span-1">
+        <p class="text-xs font-medium text-stone-500 tracking-wide">Remaining Weight</p>
+        <p id="kpiKgs" class="text-2xl font-bold text-accent-700 mt-1">0.00 kg</p>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-stone-200 shadow-sm col-span-2 sm:col-span-1">
+        <p class="text-xs font-medium text-stone-500 tracking-wide">Stock Value</p>
+        <p id="kpiValue" class="text-2xl font-bold text-stone-900 mt-1">&#8369;0.00</p>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-stone-200 shadow-sm col-span-2 lg:col-span-1">
+        <p class="text-xs font-medium text-stone-500 tracking-wide">Total Sales</p>
+        <p id="kpiSales" class="text-2xl font-bold text-brand-700 mt-1">&#8369;0.00</p>
+        <p id="kpiSalesCount" class="text-xs text-stone-500 mt-0.5">0 transactions</p>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 1: INVENTORY & STOCKS                                 -->
+    <!-- ========================================================= -->
+    <section id="tab-inventory" class="tab-panel space-y-6">
+
+      <!-- Add / Edit Item Form Card -->
+      <div class="bg-white rounded-2xl border border-stone-200 shadow-sm p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 id="formTitle" class="text-base sm:text-lg font-bold text-stone-900">Add Product / Receive Stock</h2>
+          </div>
+          <span id="liveRateBadge" class="px-3 py-1.5 text-xs font-semibold bg-brand-50 text-brand-700 rounded-xl border border-brand-100">
+            Rate: &#8369;0.00 / kg
+          </span>
+        </div>
+
+        <form id="itemForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3.5 items-end">
+          <input type="hidden" id="editItemId" value="" />
+
+          <!-- Item Name -->
+          <div class="lg:col-span-2">
+            <label for="inputName" class="block text-xs font-semibold text-stone-700 mb-1">Product *</label>
+            <select id="inputName" required class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-stone-300 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+              <option value="">Choose a product</option>
+            </select>
+          </div>
+
+          <!-- Stock (Boxes) -->
+          <div>
+            <label for="inputStock" class="block text-xs font-semibold text-stone-700 mb-1">Boxes</label>
+            <input
+              id="inputStock"
+              type="number"
+              step="any"
+              class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+            />
+          </div>
+
+          <!-- Total Weight (Kgs) -->
+          <div>
+            <label for="inputKgs" class="block text-xs font-semibold text-stone-700 mb-1">Weight (kg)</label>
+            <input
+              id="inputKgs"
+              type="number"
+              step="any"
+              class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+            />
+          </div>
+
+          <!-- Price & Pricing Basis -->
+          <div>
+            <label for="inputPrice" class="block text-xs font-semibold text-stone-700 mb-1">Price (&#8369;)</label>
+            <div class="flex rounded-xl border border-stone-300 overflow-hidden focus-within:ring-2 focus-within:ring-brand-500 focus-within:border-brand-500">
+              <input
+                id="inputPrice"
+                type="number"
+                step="any"
+                    class="w-full px-3 py-2.5 text-sm focus:outline-none min-w-0"
+              />
+              <select
+                id="inputBasis"
+                class="bg-stone-100 text-xs font-semibold text-stone-700 px-2 border-l border-stone-300 focus:outline-none cursor-pointer"
+                title="Pricing Basis"
+              >
+                <option value="kgs">/ kg</option>
+                <option value="boxes">/ box</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Category / Sheet -->
+          <div>
+            <label for="inputCategory" class="block text-xs font-semibold text-stone-700 mb-1">Category</label>
+            <input
+              id="inputCategory"
+              type="text"
+              class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+            />
+          </div>
+
+          <p id="stockAdditionHint" class="sm:col-span-2 lg:col-span-6 text-sm font-semibold text-brand-700" role="status"></p>
+          <!-- Form Buttons -->
+          <div class="sm:col-span-2 lg:col-span-6 flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div class="flex items-center gap-2 text-xs text-stone-500">
+              <label for="inputLowThreshold" class="font-medium text-stone-600">Low stock alert:</label>
+              <input
+                id="inputLowThreshold"
+                type="number"
+                step="any"
+                min="0"
+                value="10"
+                class="w-20 px-2.5 py-1.5 text-xs rounded-lg border border-stone-300 focus:outline-none focus:ring-2 focus:ring-brand-500"
+              />
+              <span>kg</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button
+                id="btnResetForm"
+                type="button"
+                class="px-4 py-2.5 text-sm font-medium text-stone-700 bg-stone-100 hover:bg-stone-200 rounded-xl transition cursor-pointer"
+              >
+                Clear
+              </button>
+              <button
+                id="btnSaveItem"
+                type="submit"
+                class="px-5 py-2.5 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-xl shadow-sm transition cursor-pointer"
+              >
+                + Add Item
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <!-- Inventory Table Card -->
+      <div class="bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden">
+        <!-- Toolbar -->
+        <div class="p-4 sm:p-5 border-b border-stone-200 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[220px]">
+            <div class="relative flex-1 max-w-md">
+              <svg class="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+              <input
+                id="inventorySearch"
+                type="text"
+                placeholder="Search products" aria-label="Search inventory"
+                class="w-full pl-9 pr-3.5 py-2 text-sm rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-brand-500"
+              />
+            </div>
+            <select id="inventorySheetFilter" aria-label="Product category" class="px-3 py-2 text-sm rounded-xl border border-stone-300 bg-white"></select>
+            <select
+              id="inventoryFilter"
+              class="px-3 py-2 text-sm rounded-xl border border-stone-300 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 cursor-pointer"
+            >
+              <option value="all">All Status</option>
+              <option value="ok">In Stock</option>
+              <option value="low">Low Kgs</option>
+              <option value="out">Out of Kgs</option>
+            </select>
+          </div>
+
+          <button
+            id="btnClearAllInventory"
+            type="button"
+            class="px-3 py-2 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-xl transition cursor-pointer"
+          >
+            Clear All Data
+          </button>
+        </div>
+
+        <!-- Responsive Table -->
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-stone-50 text-xs font-semibold text-stone-500 border-b border-stone-200">
+                <th class="py-3.5 px-4">Item Name</th>
+                <th class="py-3.5 px-4 text-right">Boxes</th>
+                <th class="py-3.5 px-4 text-right">Weight (kg)</th>
+                <th class="py-3.5 px-4 text-right">Price / kg</th>
+                <th class="py-3.5 px-4 text-right">Value</th>
+                <th class="py-3.5 px-4 text-center">Status</th>
+                <th class="py-3.5 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="inventoryTableBody" class="divide-y divide-stone-100 text-sm">
+              <!-- Populated dynamically by JavaScript -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 2: COMPUTE SALES (POS)                                -->
+    <!-- ========================================================= -->
+    <section id="tab-sales" class="tab-panel hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Left Column: Product Picker -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-stone-200 shadow-sm p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-stone-900">Products</h2>
+              <p class="text-xs text-stone-500">Choose a product and enter its weight.</p>
+            </div>
+          </div>
+
+          <div class="relative">
+            <svg class="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <input
+              id="posSearch"
+              type="text"
+              placeholder="Search products" aria-label="Search products to sell"
+              class="w-full pl-9 pr-3.5 py-2.5 text-sm rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-brand-500"
+            />
+          </div>
+
+          <label for="posSheetFilter" class="block text-xs font-semibold text-stone-600">Category</label>
+          <select id="posSheetFilter" class="w-full px-3 py-2 text-sm rounded-xl border border-stone-300 bg-white"></select>
+          <div id="posProductGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[560px] overflow-y-auto pr-1">
+            <!-- Populated dynamically by JavaScript -->
+          </div>
+        </div>
+
+        <!-- Right Column: Active Current Sale Cart -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-stone-200 shadow-sm p-5 space-y-4 lg:sticky lg:top-44">
+          <div class="flex items-center justify-between border-b border-stone-100 pb-3">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-stone-900">Current Sale</h2>
+            </div>
+            <button
+              id="btnClearCart"
+              type="button"
+              class="px-3 py-1.5 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-xl transition cursor-pointer"
+            >
+              Clear Cart
+            </button>
+          </div>
+
+          <!-- Cart Items List -->
+          <div id="posCartList" class="space-y-3 max-h-[300px] overflow-y-auto pr-1">
+            <!-- Populated dynamically by JavaScript -->
+          </div>
+
+          <!-- Adjustments: Minus (Discount) & Add (Extra Charge) -->
+          <div class="border-t border-stone-200 pt-4 space-y-3">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="posDiscount" class="block text-xs font-semibold text-rose-700 mb-1">Discount (&#8369;)</label>
+                <input
+                  id="posDiscount"
+                  type="number"
+                  step="any"
+                  min="0"
+                  value="0"
+                  class="w-full px-3 py-2 text-sm rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-rose-500"
+                />
+              </div>
+              <div>
+                <label for="posExtra" class="block text-xs font-semibold text-emerald-700 mb-1">Extra (&#8369;)</label>
+                <input
+                  id="posExtra"
+                  type="number"
+                  step="any"
+                  min="0"
+                  value="0"
+                  class="w-full px-3 py-2 text-sm rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+            </div>
+
+            <!-- Net Total Box -->
+            <div class="bg-brand-50 border border-brand-100 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <span class="text-sm font-bold text-brand-900 block">Net Total</span>
+                <span class="text-xs font-medium text-brand-600"><span id="posTotalKgs">0.00</span> kg total</span>
+              </div>
+              <span id="posNetTotal" class="text-2xl font-extrabold text-brand-700">&#8369;0.00</span>
+            </div>
+
+            <div id="posStockWarnings" role="status" aria-live="polite" aria-atomic="true" class="hidden rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700 space-y-1"></div>
+
+            <button
+              id="btnCompleteSale"
+              type="button"
+              class="w-full py-3.5 px-4 text-sm font-bold text-white bg-brand-600 hover:bg-brand-700 rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+              </svg>
+              Complete Sale
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 3: SALES & STOCK LOGS                                 -->
+    <!-- ========================================================= -->
+    <section id="tab-logs" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-stone-200 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-stone-900">History</h2>
+          </div>
+          <div class="flex items-center gap-2">
+            <select
+              id="logFilter"
+              class="px-3 py-2 text-sm rounded-xl border border-stone-300 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 cursor-pointer"
+            >
+              <option value="all">All Transactions</option>
+              <option value="sale">Sales Only</option>
+              <option value="add">Stock Additions (+)</option>
+              <option value="minus">Stock Deductions (-)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-stone-50 text-xs font-semibold text-stone-500 border-b border-stone-200">
+                <th class="py-3.5 px-4">Date &amp; Time</th>
+                <th class="py-3.5 px-4">Type</th>
+                <th class="py-3.5 px-4">Details / Items</th>
+                <th class="py-3.5 px-4 text-right">Stock &amp; Kg Change</th>
+                <th class="py-3.5 px-4 text-right">Amount</th>
+                <th class="py-3.5 px-4 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="logsTableBody" class="divide-y divide-stone-100 text-sm">
+              <!-- Populated dynamically by JavaScript -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 4: IMPORT EXCEL FILES                                 -->
+    <!-- ========================================================= -->
+    <section id="tab-import" class="tab-panel hidden space-y-6">
+      <div class="bg-white rounded-2xl border border-stone-200 shadow-sm p-6 space-y-5">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-stone-900">Import Excel</h2>
+          <p class="text-xs sm:text-sm text-stone-500 mt-1">
+            One row per product. Update stock balances from the latest dated sheet, or add a new delivery to remaining stock. Original workbooks are kept in full.
+          </p>
+        </div>
+
+        <div class="rounded-xl border border-stone-200 p-4 space-y-2">
+          <p id="savedWorkbookCount" class="text-sm font-semibold text-stone-700"></p>
+          <label for="savedWorkbookSelector" class="block text-xs text-stone-600">View a saved original workbook</label>
+          <div class="flex flex-wrap gap-2">
+            <select id="savedWorkbookSelector" class="max-w-full px-3 py-2 text-sm border border-stone-300 rounded-xl bg-white"></select>
+            <button id="btnDownloadOriginal" type="button" class="px-3 py-2 text-sm bg-stone-100 rounded-xl">Download original file</button>
+          </div>
+          <p class="text-xs text-stone-500">Original downloads are unchanged. Exports include source-sheet values and a backup of the originals; re-import the export to recover them.</p>
+        </div>
+        <!-- Drag & Drop Zone -->
+        <label
+          id="dropZone"
+          for="excelFileInput"
+          class="border-2 border-dashed border-stone-300 hover:border-brand-500 bg-stone-50 hover:bg-brand-50/40 rounded-2xl p-8 flex flex-col items-center justify-center text-center transition cursor-pointer"
+        >
+          <svg class="w-10 h-10 text-brand-500 mb-3" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+          </svg>
+          <p class="text-sm font-semibold text-stone-800">Choose a file or drop it here</p>
+          <p class="text-xs text-stone-500 mt-1">.xlsx, .xls or .csv</p>
+          <input id="excelFileInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+        </label>
+
+        <!-- Workbook Mapper & Preview (Hidden until file loaded) -->
+        <div id="importPreviewSection" class="hidden space-y-5 pt-2 border-t border-stone-200">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-3">
+              <span id="importFileName" class="px-3 py-1.5 text-xs font-bold bg-emerald-50 text-emerald-700 rounded-xl border border-emerald-200"></span>
+              <div class="flex items-center gap-2">
+                <label for="sheetSelector" class="text-xs font-semibold text-stone-700">Sheet:</label>
+                <select
+                  id="sheetSelector"
+                  class="px-3 py-1.5 text-sm rounded-xl border border-stone-300 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                ></select>
+              </div>
+              <div class="flex items-center gap-2">
+                <label for="importMode" class="text-xs font-semibold text-stone-700">Import Mode:</label>
+                <select
+                  id="importMode"
+                  class="px-3 py-1.5 text-sm rounded-xl border border-stone-300 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                >
+                  <option value="merge">Update Stock Balances</option>
+                  <option value="add">Add New Delivery to Remaining Stock</option>
+                  <option value="replace">Replace Current Inventory</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                id="btnImportAllSheets"
+                type="button"
+                class="px-4 py-2 text-xs sm:text-sm font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 rounded-xl border border-brand-200 transition cursor-pointer"
+              >
+                Import All Sheets
+              </button>
+              <button
+                id="btnImportCurrentSheet"
+                type="button"
+                class="px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-xl shadow-sm transition cursor-pointer"
+              >
+                Import Selected Sheet
+              </button>
+            </div>
+          </div>
+
+          <p id="importSummary" role="status" class="text-sm text-stone-600"></p>
+          <p class="text-xs text-stone-500">Column choices below apply to Import Selected Sheet. Import All Sheets detects each sheet automatically.</p>
+          <!-- Column Mapping Dropdowns -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-stone-50 p-4 rounded-2xl border border-stone-200">
+            <div>
+              <label for="mapNameCol" class="block text-xs font-semibold text-stone-700 mb-1">Item Name Column *</label>
+              <select id="mapNameCol" class="w-full px-3 py-2 text-sm rounded-xl border border-stone-300 bg-white"></select>
+            </div>
+            <div>
+              <label for="mapStockCol" class="block text-xs font-semibold text-stone-700 mb-1">Stock (Boxes) Column</label>
+              <select id="mapStockCol" class="w-full px-3 py-2 text-sm rounded-xl border border-stone-300 bg-white"></select>
+            </div>
+            <div>
+              <label for="mapKgsCol" class="block text-xs font-semibold text-stone-700 mb-1">Total Weight (Kgs) Column</label>
+              <select id="mapKgsCol" class="w-full px-3 py-2 text-sm rounded-xl border border-stone-300 bg-white"></select>
+            </div>
+            <div>
+              <label for="mapPriceCol" class="block text-xs font-semibold text-stone-700 mb-1">Price (/kg) Column</label>
+              <select id="mapPriceCol" class="w-full px-3 py-2 text-sm rounded-xl border border-stone-300 bg-white"></select>
+            </div>
+          </div>
+
+          <!-- Sheet Preview Table -->
+          <div>
+            <p class="text-xs font-semibold text-stone-500 mb-2">Complete Sheet Preview (hover a cell to see its formula):</p>
+            <div class="overflow-auto max-h-[520px] border border-stone-200 rounded-2xl">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead id="importPreviewHead" class="bg-stone-100 text-stone-600"></thead>
+                <tbody id="importPreviewBody" class="divide-y divide-stone-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 1: QUICK STOCK ADJUST (+ ADD / - MINUS)             -->
+  <!-- ========================================================= -->
+  <div id="adjustModal" class="fixed inset-0 z-50 hidden bg-stone-900/50 backdrop-blur-sm items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-stone-200 w-full max-w-lg overflow-hidden">
+      <div id="adjustModalHeader" class="px-5 py-4 border-b border-stone-200 flex items-center justify-between">
+        <div>
+          <h3 id="adjustModalTitle" class="text-base font-bold text-stone-900">Adjust Stock</h3>
+          <p id="adjustItemName" class="text-xs text-stone-500 mt-0.5"></p>
+        </div>
+        <button type="button" data-action="close-adjust" class="p-1.5 text-stone-400 hover:text-stone-700 rounded-lg cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="adjustForm" class="p-5 space-y-4">
+        <input type="hidden" id="adjustItemId" />
+        <input type="hidden" id="adjustMode" />
+
+        <div class="bg-stone-50 rounded-xl p-3.5 border border-stone-200 grid grid-cols-2 gap-3 text-center">
+          <div>
+            <p class="text-xs text-stone-500">Current Boxes</p>
+            <p id="adjustCurrBoxes" class="text-lg font-bold text-stone-900">0</p>
+          </div>
+          <div>
+            <p class="text-xs text-stone-500">Current Kgs</p>
+            <p id="adjustCurrKgs" class="text-lg font-bold text-accent-700">0.00 kg</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="adjustDeltaBoxes" class="block text-xs font-semibold text-stone-700 mb-1">Boxes to Adjust</label>
+            <input
+              id="adjustDeltaBoxes"
+              type="number"
+              step="any"
+              min="0"
+              value="0"
+              class="w-full px-3 py-2.5 text-sm rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-brand-500"
+            />
+          </div>
+          <div>
+            <label for="adjustDeltaKgs" class="block text-xs font-semibold text-stone-700 mb-1">Kgs to Adjust</label>
+            <input
+              id="adjustDeltaKgs"
+              type="number"
+              step="any"
+              min="0"
+              value="0"
+              class="w-full px-3 py-2.5 text-sm rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-brand-500"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label for="adjustReason" class="block text-xs font-semibold text-stone-700 mb-1">Note (optional)</label>
+          <input
+            id="adjustReason"
+            type="text"
+            class="w-full px-3 py-2.5 text-sm rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-brand-500"
+          />
+        </div>
+
+        <!-- Live Result Preview -->
+        <div class="bg-brand-50 border border-brand-100 rounded-xl p-3 flex items-center justify-between text-xs">
+          <span class="font-semibold text-brand-800">Updated Balance:</span>
+          <span id="adjustPreviewText" class="font-bold text-brand-900">0 boxes • 0.00 kg</span>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" data-action="close-adjust" class="px-4 py-2 text-sm font-medium text-stone-700 bg-stone-100 hover:bg-stone-200 rounded-xl cursor-pointer">
+            Cancel
+          </button>
+          <button id="adjustSubmitBtn" type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-xl shadow-sm cursor-pointer">
+            Confirm
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 2: SALES RECEIPT                                    -->
+  <!-- ========================================================= -->
+  <div id="receiptModal" class="fixed inset-0 z-50 hidden bg-stone-900/50 backdrop-blur-sm items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-stone-200 w-full max-w-lg overflow-hidden">
+      <div class="px-5 py-4 bg-emerald-600 text-white flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold">Sale Completed</h3>
+        </div>
+        <button type="button" data-action="close-receipt" class="p-1.5 text-emerald-100 hover:text-white rounded-lg cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <pre id="receiptContent" class="bg-stone-50 border border-stone-200 rounded-xl p-4 text-xs font-mono whitespace-pre-wrap text-stone-800 max-h-80 overflow-y-auto"></pre>
+        <div class="flex items-center justify-end gap-2">
+          <button
+            id="btnCopyReceipt"
+            type="button"
+            class="px-4 py-2 text-sm font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 rounded-xl transition cursor-pointer"
+          >
+            Copy Receipt
+          </button>
+          <button
+            type="button"
+            data-action="close-receipt"
+            class="px-5 py-2 text-sm font-semibold text-white bg-stone-900 hover:bg-stone-800 rounded-xl transition cursor-pointer"
+          >
+            Done
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 3: CUSTOM CONFIRMATION DIALOG (NO alert/confirm)    -->
+  <!-- ========================================================= -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden bg-stone-900/50 backdrop-blur-sm items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-stone-200 w-full max-w-sm p-5 space-y-4">
+      <h3 id="confirmTitle" class="text-base font-bold text-stone-900">Confirm Action</h3>
+      <p id="confirmMessage" class="text-sm text-stone-600"></p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="confirmCancelBtn" type="button" class="px-4 py-2 text-sm font-medium text-stone-700 bg-stone-100 hover:bg-stone-200 rounded-xl cursor-pointer">
+          Cancel
+        </button>
+        <button id="confirmOkBtn" type="button" class="px-4 py-2 text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-sm cursor-pointer">
+          Confirm
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 4: ENTER WEIGHT (KGS) FOR SALE                      -->
+  <!-- ========================================================= -->
+  <div id="saleKgModal" class="fixed inset-0 z-50 hidden bg-stone-900/50 backdrop-blur-sm items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-stone-200 w-full max-w-lg overflow-hidden">
+      <div class="px-5 py-4 bg-brand-600 text-white flex items-center justify-between">
+        <div>
+          <h3 id="saleKgItemName" class="text-base font-bold leading-tight">Item Name</h3>
+          <p id="saleKgItemMeta" class="text-xs text-brand-100 mt-0.5">Rate: &#8369;0.00 / kg</p>
+        </div>
+        <button type="button" data-action="close-sale-kg" class="p-1.5 text-brand-100 hover:text-white rounded-lg cursor-pointer" aria-label="Close modal">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="saleKgForm" class="p-5 space-y-4">
+        <input type="hidden" id="saleKgItemId" />
+
+        <!-- Stock & Available Kgs Info -->
+        <div class="bg-stone-50 rounded-xl p-3 border border-stone-200 grid grid-cols-2 gap-3 text-center">
+          <div>
+            <p class="text-xs font-medium text-stone-500">Available Weight</p>
+            <p id="saleKgAvailable" class="text-base font-bold text-accent-700">0.00 kg</p>
+          </div>
+          <div>
+            <p class="text-xs font-medium text-stone-500">Boxes</p>
+            <p id="saleKgBoxes" class="text-base font-bold text-stone-800">0 boxes</p>
+          </div>
+        </div>
+
+        <!-- Weight Input -->
+        <div>
+          <label for="saleKgInput" class="block text-xs font-semibold text-stone-700 mb-1.5">Weight (kg)</label>
+          <div class="relative">
+            <input
+              id="saleKgInput"
+              type="number"
+              step="any"
+              min="0.01"
+              required
+              class="w-full pl-4 pr-12 py-3 text-lg font-bold text-stone-900 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+            />
+            <span class="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-bold text-stone-400">kg</span>
+          </div>
+
+          <!-- Quick Weight Buttons -->
+          <div class="flex flex-wrap items-center gap-1.5 mt-2.5">
+            <button type="button" data-action="increase-weight" data-delta="0.5" class="px-2.5 py-1.5 text-xs font-semibold bg-stone-100 hover:bg-brand-50 hover:text-brand-700 text-stone-700 rounded-lg border border-stone-200 transition cursor-pointer">+0.5 kg</button>
+            <button type="button" data-action="increase-weight" data-delta="1" class="px-2.5 py-1.5 text-xs font-semibold bg-stone-100 hover:bg-brand-50 hover:text-brand-700 text-stone-700 rounded-lg border border-stone-200 transition cursor-pointer">+1 kg</button>
+            <button type="button" data-action="increase-weight" data-delta="5" class="px-2.5 py-1.5 text-xs font-semibold bg-stone-100 hover:bg-brand-50 hover:text-brand-700 text-stone-700 rounded-lg border border-stone-200 transition cursor-pointer">+5 kg</button>
+            <button type="button" data-action="increase-weight" data-delta="10" class="px-2.5 py-1.5 text-xs font-semibold bg-stone-100 hover:bg-brand-50 hover:text-brand-700 text-stone-700 rounded-lg border border-stone-200 transition cursor-pointer">+10 kg</button>
+            <button type="button" data-action="max-weight" class="px-2.5 py-1.5 text-xs font-semibold bg-accent-50 hover:bg-accent-100 text-accent-700 rounded-lg border border-accent-200 transition cursor-pointer">All</button>
+            <button type="button" data-action="clear-weight" class="px-2.5 py-1.5 text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg border border-rose-200 transition cursor-pointer ml-auto">Clear</button>
+          </div>
+        </div>
+
+        <!-- Live Computed Price Preview -->
+        <div class="bg-brand-50 border border-brand-100 rounded-xl p-3.5 space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-brand-800 tracking-wide">Price</span>
+            <span id="saleKgComputedPrice" class="text-xl font-extrabold text-brand-700">&#8369;0.00</span>
+          </div>
+          <p id="saleKgRemainingPreview" class="text-xs text-stone-600 text-right">After sale: 0.00 kg remaining</p>
+        </div>
+
+        <!-- Modal Actions -->
+        <div class="flex justify-end gap-2 pt-1">
+          <button
+            type="button"
+            data-action="close-sale-kg"
+            class="px-4 py-2.5 text-sm font-medium text-stone-700 bg-stone-100 hover:bg-stone-200 rounded-xl transition cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            id="saleKgSubmitBtn"
+            type="submit"
+            class="px-5 py-2.5 text-sm font-bold text-white bg-brand-600 hover:bg-brand-700 rounded-xl shadow-sm transition cursor-pointer"
+          >
+            Add to Sale
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- ========================================================= -->
+  <!-- APPLICATION JAVASCRIPT                                    -->
+  <!-- ========================================================= -->
+  <script src="js/product-catalog.js" defer></script>
+  <script src="js/excel-core.js" defer></script>
+  <script src="js/excel-ui.js" defer></script>
+  <script src="js/database.js" defer></script>
+  <script src="js/app.js" defer></script>
+</body>
+</html>

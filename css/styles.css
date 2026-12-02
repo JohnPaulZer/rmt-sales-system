@@ -1,0 +1,35 @@
+/* Base typography. The Tailwind utility theme is in ../tailwind.config.js. */
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  font-size: 18px;
+}
+
+input::placeholder {
+  color: #78716c;
+}
+
+/* Magenta orb grid background beneath the page content. */
+.magenta-orb-grid {
+  background-color: white;
+  background-image:
+    linear-gradient(to right, rgba(71, 85, 105, 0.15) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(71, 85, 105, 0.15) 1px, transparent 1px),
+    radial-gradient(circle at 50% 60%, rgba(236, 72, 153, 0.15) 0%, rgba(168, 85, 247, 0.05) 40%, transparent 70%);
+  background-size: 40px 40px, 40px 40px, 100% 100%;
+}
+
+/* Keep dialogs usable when their contents exceed the available screen height. */
+#saleKgModal > div,
+#adjustModal > div,
+#confirmModal > div,
+#receiptModal > div {
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+}
+
+/* Allow the cart to grow naturally on phones. */
+@media (max-width: 639px) {
+  #posCartList {
+    max-height: none;
+  }
+}
