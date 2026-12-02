@@ -18,7 +18,7 @@ Once setup is complete, **double-click the Ricky's Meat Shop desktop shortcut**.
 4. Enter your configured username and password, then click **Log in**.
 5. After the brief success message, the login screen swipes upward in **0.8 seconds**, revealing the sales system.
 
-An existing valid login session may open the sales system without asking for credentials again. There is no signup or registration page.
+An existing valid login session opens the sales system directly, without showing the login screen or replaying the swipe on reload. There is no signup or registration page.
 
 If the shortcut is unavailable, open the project folder and double-click **Start Sales.cmd**. Keep the project in its installed location so the desktop shortcut can find it.
 

@@ -20,7 +20,8 @@
 </head>
 <body class="magenta-orb-grid text-stone-800 font-sans antialiased min-h-screen flex flex-col">
 
-  <section id="loginScreen" class="login-screen" aria-labelledby="loginTitle">
+  <noscript><p class="login-error">Enable JavaScript to log in to the sales system.</p></noscript>
+  <section id="loginScreen" class="login-screen" aria-labelledby="loginTitle" hidden>
     <button type="button" class="theme-toggle login-theme-toggle" data-theme-toggle aria-label="Switch to dark mode" title="Switch to dark mode"></button>
     <div class="login-grain" aria-hidden="true"></div>
     <div class="login-card">
@@ -40,7 +41,6 @@
         <button id="loginSubmit" class="login-submit" type="submit" disabled><span>Connecting...</span><span aria-hidden="true">&rarr;</span></button>
         <p id="loginStatus" class="login-status" role="status" aria-live="polite"></p>
       </form>
-      <noscript><p class="login-error">Enable JavaScript to log in to the sales system.</p></noscript>
     </div>
     <p class="login-footer">RICKY'S MEAT SHOP <span aria-hidden="true">&bull;</span> YOUR DAILY SHOP COMPANION</p>
   </section>
@@ -827,6 +827,6 @@
   <script src="js/excel-ui.js" defer></script>
   <script src="js/database.js" defer></script>
   <script src="js/app.js" defer></script>
-  <script src="js/auth.js?v=slow-swipe-3" defer></script>
+  <script src="js/auth.js?v=login-only-swipe" defer></script>
 </body>
 </html>

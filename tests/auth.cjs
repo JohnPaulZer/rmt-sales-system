@@ -95,8 +95,10 @@ const { saveCredentials } = require('../auth');
     const before = await client.db(db).collection('app_state').findOne({ _id: 'main' });
     assert.equal(before.revision, 7); assert.deepEqual(before.state, state);
     await page.reload();
-    await page.locator('#loginScreen').waitFor({ state: 'hidden' });
-    assert.ok(await page.evaluate(() => window.swipeFrames.some(frame => frame.top < -frame.height * .2 && frame.top > -frame.height * .8)), 'An existing session must also show the swipe');
+    await page.waitForFunction(() => !document.getElementById('salesSystem').hidden && !document.getElementById('salesSystem').inert);
+    assert.equal(await page.locator('#loginScreen').isVisible(), false);
+    assert.equal(await page.evaluate(() => window.swipeFrames.length), 0, 'Reloading an existing session must not show a swipe');
+    assert.equal(await page.locator('#loginScreen').evaluate(el => el.classList.contains('is-leaving')), false);
     await page.goto(base + '/sales.html?history=1');
     await page.locator('#loginScreen').waitFor({ state: 'hidden' });
     await page.locator('#btnLogout').click();
@@ -132,7 +134,7 @@ const { saveCredentials } = require('../auth');
     }
     assert.equal((await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: base }, body: JSON.stringify({ username, password }) })).status, 429);
     assert.deepEqual(errors, []);
-    console.log('PASS: full swipe despite nested transitions, existing-session swipe, logout cancel/confirm, protected data, cookie security, mobile, reduced motion, throttling, and unchanged database.');
+    console.log('PASS: explicit-login swipe, no swipe on session reload, logout cancel/confirm, protected data, cookie security, mobile, reduced motion, throttling, and unchanged database.');
   } finally {
     if (browser) await browser.close();
     if (server && server.exitCode === null) { const ended = once(server, 'exit'); server.kill(); await ended; }

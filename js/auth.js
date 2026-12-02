@@ -22,22 +22,21 @@
     submit.firstElementChild.textContent = label;
     form.setAttribute('aria-busy', String(value));
   }
-  async function openSystem() {
+  async function openSystem(animate = false) {
     status.textContent = 'Opening your shop...';
     await initApp();
     system.hidden = false;
     screen.inert = true;
-    status.textContent = 'Login successful. Opening your shop...';
-    submit.firstElementChild.textContent = 'Logged in';
-    // Hold the successful login briefly so the upward reveal is easy to follow.
-    await new Promise(resolve => setTimeout(resolve, 500));
-    // Paint the sales system underneath before sliding the login screen away.
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    screen.classList.add('is-leaving');
-    // Wait for this element's actual animation, not a timer or a bubbled button event.
-    // getAnimations flushes the new style before we wait for the full swipe.
-    const swipe = screen.getAnimations().find(animation => animation.transitionProperty === 'transform');
-    if (swipe) await swipe.finished.catch(() => {});
+    if (animate) {
+      status.textContent = 'Login successful. Opening your shop...';
+      submit.firstElementChild.textContent = 'Logged in';
+      // Only an explicit login plays the success pause and swipe.
+      await new Promise(resolve => setTimeout(resolve, 500));
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      screen.classList.add('is-leaving');
+      const swipe = screen.getAnimations().find(animation => animation.transitionProperty === 'transform');
+      if (swipe) await swipe.finished.catch(() => {});
+    }
     screen.hidden = true;
     system.inert = false;
     password.value = '';
@@ -58,7 +57,7 @@
     setBusy(true, 'Logging in...');
     try {
       await request('/api/auth/login', { username: form.elements.username.value.trim(), password: password.value });
-      await openSystem();
+      await openSystem(true);
     } catch (err) {
       error.textContent = err.message; status.textContent = '';
       setBusy(false); password.focus();
@@ -90,6 +89,8 @@
       const session = await request('/api/auth/session');
       if (session.authenticated) { await openSystem(); return; }
     } catch { error.textContent = 'Cannot connect to the shop. Start the app using the desktop shortcut, then try again.'; }
+    screen.hidden = false;
+    screen.inert = false;
     status.textContent = ''; setBusy(false);
     document.getElementById('loginUsername').focus();
   })();
