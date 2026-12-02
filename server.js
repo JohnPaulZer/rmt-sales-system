@@ -2,6 +2,7 @@
 const express = require('express');
 const { MongoClient } = require('mongodb');
 const path = require('node:path');
+const { installAuth } = require('./auth');
 const app = express();
 const port = Number(process.env.PORT || 3000);
 const client = new MongoClient(process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017', { serverSelectionTimeoutMS: 5000 });
@@ -12,6 +13,14 @@ app.use((req, res, next) => {
   res.set('Cache-Control', 'no-store'); next();
 });
 app.use(express.json({ limit: '8mb' }));
+const requireLogin = installAuth(app);
+app.get('/api/health', async (req, res) => {
+  try {
+    await client.db().command({ ping: 1 });
+    res.json({ app: 'rmt-sales', ready: true });
+  } catch { res.status(503).json({ app: 'rmt-sales', ready: false }); }
+});
+app.use('/api/state', requireLogin);
 const collection = () => client.db(process.env.MONGODB_DB || 'sales').collection('app_state');
 app.get('/api/state', async (req, res) => {
   try { const doc = await collection().findOne({ _id: 'main' }); res.json({ state: doc?.state || null, revision: doc?.revision || 0 }); }

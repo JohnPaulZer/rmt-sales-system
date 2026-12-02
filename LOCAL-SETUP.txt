@@ -9,6 +9,18 @@ Clicking it again reopens the running app without starting another server.
 Closing the browser leaves the app running. After a reboot, use the shortcut again.
 Your existing MongoDB records are loaded; launching does not reset any data.
 
+Login
+Use your configured username and password on the logo screen. After a successful
+login, the screen slides upward to reveal Inventory & Sales. There is no signup
+or registration. Log out in the sales header asks for confirmation, then waits
+for pending saves. Choose Cancel to stay in the sales system.
+The server protects both reading and saving records with a login session.
+Sessions last up to 8 hours and are cleared when the server restarts or you log out.
+The password is stored as a salted hash in .local/auth.json, not in browser code.
+Keep that file when moving this app. To configure or change the single account:
+powershell -NoProfile -ExecutionPolicy Bypass -File configure-login.ps1
+Restart the sales server after changing the account. No registration page is used.
+
 One-time setup on a new computer: install Node.js and MongoDB Community Server,
 then run npm install in this folder. To create or repair the desktop shortcut:
 powershell -NoProfile -ExecutionPolicy Bypass -File install-shortcut.ps1
@@ -72,6 +84,7 @@ The product dropdown contains 25 exact names from the supplied files and expands
 with imported products. Stock and prices are entered separately for new products.
 
 Checks: npm test
+Login/browser/security checks: npm run test:auth
 Browser/database integration: node tests/integration.cjs
 Integration uses a temporary test database, deleted after the run.
 

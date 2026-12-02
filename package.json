@@ -9,7 +9,9 @@
   "scripts": {
     "start": "node server.js",
     "start:local": "powershell -ExecutionPolicy Bypass -File start-local.ps1",
-    "test": "node tests/excel.test.js"
+    "test": "node tests/excel.test.js",
+    "test:auth": "node tests/auth.cjs",
+    "test:theme": "node tests/theme.cjs"
   },
   "keywords": [],
   "author": "",

@@ -176,9 +176,10 @@ function showToast(message, type = 'info') {
   }, 3200);
 }
 
-function openConfirmModal(title, message, onConfirm) {
+function openConfirmModal(title, message, onConfirm, confirmLabel = 'Confirm') {
   document.getElementById('confirmTitle').textContent = title;
   document.getElementById('confirmMessage').textContent = message;
+  document.getElementById('confirmOkBtn').textContent = confirmLabel;
   confirmCallback = onConfirm;
   document.getElementById('confirmModal').classList.replace('hidden', 'flex');
 }
@@ -1411,8 +1412,8 @@ async function initApp() {
       inventory = state.inventory; logs = state.logs; workbookArchives = state.workbookArchives;
     } else { loadState(); saveState(); }
   } catch (err) {
-    loadState();
-    LocalDatabase.status('MongoDB unavailable. Open the Ricky\'s Meat Shop desktop shortcut or Start Sales.cmd, then use http://localhost:3000. Browser data is available for export.');
+    // Never expose a browser backup before an authenticated database load.
+    throw err;
   }
   const combined = RmtExcel.consolidateInventory(inventory);
   if (JSON.stringify(combined) !== JSON.stringify(inventory)) { inventory = combined; saveState(); }
@@ -1423,9 +1424,4 @@ async function initApp() {
   refreshAllUI();
 }
 
-// Bootstrap application safely regardless of document ready state
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', initApp);
-} else {
-  initApp();
-}
+// js/auth.js starts the sales system after the server confirms the login.

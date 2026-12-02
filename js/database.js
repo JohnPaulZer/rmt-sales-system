@@ -4,7 +4,7 @@ const LocalDatabase = (() => {
   const status = text => { document.getElementById('databaseStatus').textContent = text; };
   async function load() {
     const response = await fetch('/api/state');
-    if (!response.ok) throw new Error('Cannot connect to the local database.');
+    if (!response.ok) throw new Error(response.status === 401 ? 'Please log in to access the sales system.' : 'Cannot connect to the local database. Please try again.');
     const data = await response.json(); revision = data.revision;
     status('Connected to local MongoDB');
     return data.state;
@@ -21,5 +21,9 @@ const LocalDatabase = (() => {
     }).catch(err => { failed = true; status(`NOT SAVED TO MONGODB: ${err.message} Browser backup retained.`); }).finally(() => { pending--; });
   }
   window.addEventListener('beforeunload', event => { if (pending || failed) { event.preventDefault(); event.returnValue = ''; } });
-  return { load, save, status };
+  async function flush() {
+    await queue;
+    if (failed) throw new Error('Changes have not been saved. Export a backup before leaving.');
+  }
+  return { load, save, status, flush };
 })();

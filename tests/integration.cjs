@@ -1,11 +1,16 @@
 const {chromium}=require('@playwright/test');const {spawn}=require('child_process');const {MongoClient}=require('mongodb');const assert=require('assert/strict');
+const fs=require('node:fs');const os=require('node:os');const path=require('node:path');const {saveCredentials}=require('../auth');
 (async()=>{
-const db='rmt_test_'+Date.now();const server=spawn(process.execPath,['server.js'],{env:{...process.env,PORT:'3001',MONGODB_DB:db},stdio:'pipe'});
+const authDirectory=fs.mkdtempSync(path.join(os.tmpdir(),'rmt-integration-'));const authFile=path.join(authDirectory,'auth.json');
+saveCredentials('test-user','test-password',authFile);
+const db='rmt_test_'+Date.now();const server=spawn(process.execPath,['server.js'],{env:{...process.env,PORT:'3001',MONGODB_DB:db,RMT_AUTH_FILE:authFile},stdio:'pipe'});
 let browser;
 try {
  await new Promise((resolve,reject)=>{server.stdout.once('data',resolve);server.once('error',reject);server.once('exit',()=>reject(new Error('server exited')))});
  browser=await chromium.launch({channel:'msedge',headless:true});const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('http://localhost:3001');await page.waitForFunction(()=>document.querySelector('#databaseStatus').textContent==='Saved to local MongoDB');
+ await page.goto('http://localhost:3001');
+ await page.locator('#loginUsername').fill('test-user');await page.locator('#loginPassword').fill('test-password');await page.locator('#loginSubmit').click();await page.locator('#loginScreen').waitFor({state:'hidden'});
+ await page.waitForFunction(()=>document.querySelector('#databaseStatus').textContent==='Saved to local MongoDB');
  assert.equal(await page.locator('#inputName option').count(),26);
  await page.locator('[data-tab="import"]').click();await page.locator('#excelFileInput').setInputFiles('tests/fixtures/rmt.xlsx');await page.locator('#importFileName').filter({hasText:'rmt.xlsx'}).waitFor();
  await page.locator('#importMode').selectOption('replace');await page.locator('#btnImportAllSheets').click();await page.locator('#confirmOkBtn').click();await page.waitForFunction(()=>document.querySelector('#kpiItems').textContent==='20');await page.waitForFunction(()=>document.querySelector('#databaseStatus').textContent==='Saved to local MongoDB');
@@ -37,8 +42,8 @@ try {
  after=await (await page.request.get('http://localhost:3001/api/state')).json();assert.equal(after.state.inventory.find(i=>i.name==='KASIM').kgs,118.69);assert.equal(after.state.inventory.length,25);
  await page.locator('[data-tab="import"]').click();await page.locator('#btnImportCurrentSheet').click();await page.waitForFunction(()=>document.querySelector('#databaseStatus').textContent==='Saved to local MongoDB');
  after=await (await page.request.get('http://localhost:3001/api/state')).json();assert.equal(after.state.inventory.find(i=>i.name==='KASIM').kgs,118.69);
- const conflict=await page.request.put('http://localhost:3001/api/state',{data:{state:data.state,revision:0}});assert.equal(conflict.status(),409);
+ const conflict=await page.request.put('http://localhost:3001/api/state',{headers:{Origin:'http://localhost:3001'},data:{state:data.state,revision:0}});assert.equal(conflict.status(),409);
  const download=page.waitForEvent('download');await page.locator('#btnExportExcel').click();const file=await download;assert.ok(file.suggestedFilename().endsWith('.xlsx'));
  assert.deepEqual(errors,[]);console.log('PASS: browser import, product dropdown, unique products, stock additions, undo, exact weight display, MongoDB persistence after reload, export download, revision conflict.');
-} finally {if(browser)await browser.close();server.kill();const client=new MongoClient('mongodb://127.0.0.1:27017');await client.connect();await client.db(db).dropDatabase();await client.close();}
+} finally {if(browser)await browser.close();server.kill();const client=new MongoClient('mongodb://127.0.0.1:27017');await client.connect();await client.db(db).dropDatabase();await client.close();fs.unlinkSync(authFile);fs.rmdirSync(authDirectory);}
 })().catch(e=>{console.error(e);process.exitCode=1});

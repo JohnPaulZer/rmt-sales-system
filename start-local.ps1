@@ -25,8 +25,8 @@ function Test-AppReady {
     $page = Invoke-WebRequest -Uri "$probeUrl/sales.html" -UseBasicParsing -TimeoutSec 5
     if (-not $page.Content.Contains("<title>Ricky's Meat Shop | Inventory &amp; Sales</title>")) { return $false }
     # This read also confirms MongoDB is available before opening the browser.
-    $data = Invoke-RestMethod -Uri "$probeUrl/api/state" -TimeoutSec 6
-    return ($null -ne $data.revision -and $null -ne $data.PSObject.Properties['state'])
+    $data = Invoke-RestMethod -Uri "$probeUrl/api/health" -TimeoutSec 6
+    return ($data.app -eq 'rmt-sales' -and $data.ready -eq $true)
   } catch { return $false }
 }
 

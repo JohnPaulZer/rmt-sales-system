@@ -1,0 +1,41 @@
+[hidden] { display: none !important; }
+#salesSystem { min-height: 100vh; flex-direction: column; flex: 1; }
+#salesSystem:not([hidden]) { display: flex; }
+body:has(.login-screen:not([hidden])) { overflow: hidden; }
+.login-screen {
+  position: fixed; inset: 0; z-index: 100; overflow-y: auto;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 36px 24px 24px; color: #fff8ee; background: #151312;
+  background-image: radial-gradient(ellipse at 50% 0%, #6d292131, transparent 65%), radial-gradient(ellipse at 100% 100%, #a6742720, transparent 60%);
+  transform: translateY(0);
+  transition: transform 800ms linear;
+}
+.login-screen::before { content: ''; position: absolute; inset: 0 0 auto; height: 4px; background: linear-gradient(90deg, #a41425, #e53440, #dba74a); }
+.login-grain { position: fixed; inset: 0; pointer-events: none; opacity: .16; background-image: linear-gradient(#ffffff0d 1px, transparent 1px), linear-gradient(90deg, #ffffff0d 1px, transparent 1px); background-size: 64px 64px; }
+.login-card { position: relative; width: 100%; max-width: 380px; margin: auto; text-align: center; padding: 16px 0 28px; }
+.login-logo { display: block; width: 156px; height: 156px; object-fit: contain; margin: 0 auto 24px; filter: drop-shadow(0 10px 25px #0005); }
+.login-eyebrow { margin: 0 0 12px; color: #dbad67; font-size: 10px; font-weight: 700; letter-spacing: .24em; }
+.login-card h1 { margin: 0; font-size: 36px; font-weight: 650; line-height: 1.2; letter-spacing: -.04em; }
+.login-intro { margin: 12px 0 32px; font-size: 14px; color: #aca39a; }
+#loginForm { text-align: left; }
+#loginForm label { display: block; margin: 20px 0 9px; color: #e3dcd3; font-size: 13px; font-weight: 600; }
+#loginForm input { width: 100%; height: 52px; box-sizing: border-box; padding: 0 16px; border: 1px solid #514841; border-radius: 10px; background: #ffffff05; color: #fff8ee; font: inherit; font-size: 14px; outline: none; transition: border-color .2s, box-shadow .2s; }
+#loginForm input::placeholder { color: #92877e; }
+#loginForm input:focus { border-color: #d4a45f; box-shadow: 0 0 0 3px #d4a45f20; }
+#loginForm input:-webkit-autofill { -webkit-text-fill-color: #fff8ee; box-shadow: 0 0 0 1000px #29221e inset; }
+.login-password-field { position: relative; }
+#loginForm #loginPassword { padding-right: 70px; }
+#togglePassword { position: absolute; right: 4px; top: 4px; height: 44px; min-width: 60px; color: #d5b88c; font-size: 12px; background: transparent; border: 0; cursor: pointer; border-radius: 8px; }
+.login-error { min-height: 20px; margin: 12px 0; color: #ffadb1; font-size: 13px; line-height: 1.5; }
+.login-submit { width: 100%; min-height: 52px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; background: #cf2334; color: white; border: 1px solid #e23747; border-radius: 10px; font-size: 14px; font-weight: 650; cursor: pointer; box-shadow: 0 6px 20px #ac162429; transition: background .2s, transform .2s; }
+.login-submit:hover { background: #e12a3c; transform: translateY(-1px); }
+.login-submit:disabled { opacity: .65; cursor: wait; transform: none; }
+.login-submit:focus-visible, #togglePassword:focus-visible { outline: 2px solid #edc083; outline-offset: 4px; }
+.login-status { min-height: 20px; text-align: center; margin: 14px 0 0; color: #d9b77f; font-size: 12px; }
+.login-footer { position: relative; margin: 20px 0 0; text-align: center; font-size: 9px; letter-spacing: .15em; color: #9d9185; line-height: 1.8; }
+.login-footer span { margin: 0 10px; color: #bb8447; }
+.login-screen.is-leaving { transform: translateY(-100%); pointer-events: none; will-change: transform; box-shadow: 0 24px 60px #0005; }
+@media (max-width: 480px) { .login-screen { padding: 24px; } .login-logo { width: 130px; height: 130px; margin-bottom: 20px; } .login-card h1 { font-size: 32px; } }
+@media (max-height: 720px) { .login-screen { justify-content: flex-start; } .login-logo { width: 100px; height: 100px; margin-bottom: 16px; } .login-intro { margin-bottom: 20px; } .login-card { padding-top: 0; } }
+/* Keep the explicitly requested login swipe visible; reduce incidental button motion. */
+@media (prefers-reduced-motion: reduce) { .login-submit { transition: none; } }
