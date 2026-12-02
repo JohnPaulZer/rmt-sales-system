@@ -18,7 +18,12 @@ const LocalDatabase = (() => {
       if (!response.ok) throw new Error(data.error);
       revision = data.revision;
       status('Saved to local MongoDB');
-    }).catch(err => { failed = true; status(`NOT SAVED TO MONGODB: ${err.message} Browser backup retained.`); }).finally(() => { pending--; });
+    }).catch(err => {
+      const firstFailure = !failed;
+      failed = true;
+      status(`NOT SAVED TO MONGODB: ${err.message} Browser backup retained.`);
+      if (firstFailure) AppDialog.notify(`${err.message}\nYour browser backup is retained. Export a backup before reloading.`, 'error', 'Changes were not saved');
+    }).finally(() => { pending--; });
   }
   window.addEventListener('beforeunload', event => { if (pending || failed) { event.preventDefault(); event.returnValue = ''; } });
   async function flush() {

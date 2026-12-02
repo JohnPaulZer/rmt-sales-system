@@ -1,3 +1,12 @@
+/* Hide scrollbar tracks without disabling wheel, touch, or keyboard scrolling. */
+* {
+  scrollbar-width: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
+}
+
 /* Base typography. The Tailwind utility theme is in ../tailwind.config.js. */
 body {
   font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
@@ -21,7 +30,6 @@ input::placeholder {
 /* Keep dialogs usable when their contents exceed the available screen height. */
 #saleKgModal > div,
 #adjustModal > div,
-#confirmModal > div,
 #receiptModal > div {
   max-height: calc(100dvh - 2rem);
   overflow-y: auto;

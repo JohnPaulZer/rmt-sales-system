@@ -36,6 +36,10 @@ Opening the shortcut again reopens the running app. It does not reset inventory 
 
 ## Using the sales system
 
+After your first successful login in a browser, a skippable walkthrough introduces the app. Click **Let’s start**, then use **Next**, **Back**, or **Jump to a section**. **Skip tour** or Escape returns you to your work. The tour does not replay on a normal reload.
+
+To repeat it, open **Settings → Learn how to use the system → Start walkthrough**. The tour highlights the actual controls, explains all inventory table columns and row actions, and demonstrates adding a product to the sales cart. Its practice weight/cart example is separate from your real records. Finishing or skipping returns you to your previous section and preserves unfinished form entries.
+
 | Area | What to do |
 | --- | --- |
 | **Inventory & Stocks** | Review balances, search products, add products, receive deliveries, or edit stock. When receiving stock, enter the new amount received rather than the combined total. |
@@ -44,6 +48,7 @@ Opening the shortcut again reopens the running app. It does not reset inventory 
 | **Import Excel Files** | Choose a workbook, review its sheets, and select the appropriate import mode. |
 | **Export .xlsx** | Download a workbook backup of the current application data. |
 | **Sun/moon button** | Switch between light and dark mode. The browser remembers your choice. |
+| **Settings** | Change login details, set the default low-stock alert, check database status, or export a backup. |
 
 For Excel imports:
 
@@ -53,7 +58,20 @@ For Excel imports:
 
 Use **Import Selected Sheet** for a specific sheet or **Import All Sheets** for the workbook. Original workbooks can be selected and downloaded from the saved-workbook controls. **Clear All Data** also clears retained workbooks; it is not a routine startup or troubleshooting step.
 
+## Changing settings
+
+Open the **Settings** tab after logging in.
+
+- **Login account:** edit the username and enter your current password. To change the password, enter the new password twice; otherwise leave both new-password fields blank. Click **Save login details**. Changes apply immediately. This browser stays signed in, and other browser sessions must log in again with the updated details.
+- **Inventory preferences:** choose a default low-stock alert in kilograms and click **Save preferences**. The default applies to new products entered manually. Existing products and Excel imports keep their own thresholds. Use **Reload settings** if another tab changed the preferences.
+- **Appearance:** use the sun/moon button to change the theme for this browser.
+- **Data & backups:** view save status, check the database connection, export a backup, or open Excel import. A successful connection check confirms availability; save status separately reports whether changes were saved.
+
+Login details and global shop preferences are not included in workbook exports. Keep a copy of the account configuration and a proper MongoDB backup for a full transfer.
+
 ## Logging out and closing
+
+Success notifications, errors, form validation warnings, and confirmations appear in modal dialogs. Click **OK** to acknowledge a notice. Confirmation dialogs offer **Cancel** and an action button; pressing **Escape** cancels the action or dismisses a notice. Multiple notifications appear one at a time. Routine progress such as “Saving” remains inline. Browser-controlled leave-page warnings still use the browser's own dialog.
 
 1. Click **Log out** in the header.
 2. Choose **Cancel** to keep working, or **Log out** to confirm.

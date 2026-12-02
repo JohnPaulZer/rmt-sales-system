@@ -17,6 +17,11 @@ for pending saves. Choose Cancel to stay in the sales system.
 The server protects both reading and saving records with a login session.
 Sessions last up to 8 hours and are cleared when the server restarts or you log out.
 The password is stored as a salted hash in .local/auth.json, not in browser code.
+Use Settings > Login account to update credentials with your current password.
+These changes apply immediately and sign out other browser sessions. Settings
+also provides default low-stock alerts, theme switching, backup export, and
+visible save/database status. Preferences are stored in MongoDB app_settings;
+workbook exports do not include these preferences or login credentials.
 Keep that file when moving this app. To configure or change the single account:
 powershell -NoProfile -ExecutionPolicy Bypass -File configure-login.ps1
 Restart the sales server after changing the account. No registration page is used.

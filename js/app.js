@@ -22,7 +22,6 @@ let cart = []; // [{ id, itemId, name, kgsSold }]
 let notifiedCartExcess = new Map();
 let activeTab = 'inventory';
 let loadedWorkbook = null;
-let confirmCallback = null;
 
 // Default sample items so the user can test immediately on first load
 const SAMPLE_ITEMS = [
@@ -154,39 +153,18 @@ function loadState() {
 }
 
 // =========================================================================
-// TOAST NOTIFICATIONS & CONFIRM MODAL
+// MODAL NOTIFICATIONS & CONFIRMATIONS
 // =========================================================================
 
 function showToast(message, type = 'info') {
-  const container = document.getElementById('toastContainer');
-  const colors = {
-    success: 'bg-emerald-600 text-white',
-    error: 'bg-rose-600 text-white',
-    warning: 'bg-amber-500 text-white',
-    info: 'bg-stone-900 text-white',
-  };
-  const el = document.createElement('div');
-  el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center justify-between gap-3 transition-all duration-200 ${colors[type] || colors.info}`;
-  el.innerHTML = `<span>${escapeHtml(message)}</span>`;
-  container.appendChild(el);
-  setTimeout(() => {
-    el.style.opacity = '0';
-    el.style.transform = 'translateY(8px)';
-    setTimeout(() => el.remove(), 220);
-  }, 3200);
+  // Preserve callers while presenting every notification as an acknowledged modal.
+  return AppDialog.notify(message, type);
 }
 
 function openConfirmModal(title, message, onConfirm, confirmLabel = 'Confirm') {
-  document.getElementById('confirmTitle').textContent = title;
-  document.getElementById('confirmMessage').textContent = message;
-  document.getElementById('confirmOkBtn').textContent = confirmLabel;
-  confirmCallback = onConfirm;
-  document.getElementById('confirmModal').classList.replace('hidden', 'flex');
-}
-
-function closeConfirmModal() {
-  document.getElementById('confirmModal').classList.replace('flex', 'hidden');
-  confirmCallback = null;
+  return AppDialog.confirm(title, message, confirmLabel).then(async confirmed => {
+    if (confirmed) await onConfirm();
+  }).catch(err => AppDialog.notify(err.message, 'error'));
 }
 
 // =========================================================================
@@ -195,6 +173,7 @@ function closeConfirmModal() {
 
 function switchTab(tabName) {
   activeTab = tabName;
+  document.getElementById('inventorySummary').classList.toggle('hidden', tabName === 'settings');
   document.querySelectorAll('.tab-panel').forEach((panel) => {
     panel.classList.toggle('hidden', panel.id !== `tab-${tabName}`);
   });
@@ -378,7 +357,7 @@ function updateFormLiveRate() {
 function resetItemForm() {
   document.getElementById('itemForm').reset();
   document.getElementById('editItemId').value = '';
-  document.getElementById('inputLowThreshold').value = '10';
+  document.getElementById('inputLowThreshold').value = AppSettings.defaultLowStockThreshold;
   document.getElementById('formTitle').textContent = 'Add Product / Receive Stock';
   document.getElementById('btnSaveItem').textContent = '+ Add Item';
   document.getElementById('stockAdditionHint').textContent = '';
@@ -414,7 +393,7 @@ function handleItemFormSubmit(e) {
   const price = document.getElementById('inputPrice').value === '' ? null : Number(document.getElementById('inputPrice').value);
   const basis = document.getElementById('inputBasis').value;
   const category = document.getElementById('inputCategory').value.trim() || 'General';
-  const lowThreshold = Number(document.getElementById('inputLowThreshold').value || 10);
+  const lowThreshold = Number(document.getElementById('inputLowThreshold').value || AppSettings.defaultLowStockThreshold);
 
   if (!name) {
     showToast('Please enter an item name.', 'warning');
@@ -1289,7 +1268,7 @@ function bindEvents() {
     document.getElementById('inputKgs').value = '';
     document.getElementById('inputPrice').value = existing?.price ?? '';
     document.getElementById('inputBasis').value = existing?.basis || 'kgs';
-    document.getElementById('inputLowThreshold').value = existing?.lowThreshold ?? 10;
+    document.getElementById('inputLowThreshold').value = existing ? (existing.lowThreshold ?? 10) : AppSettings.defaultLowStockThreshold;
     document.getElementById('formTitle').textContent = existing ? `Receive Stock: ${existing.name}` : 'Add Product';
     document.getElementById('btnSaveItem').textContent = existing ? '+ Add Stock' : '+ Add Item';
     updateFormLiveRate();
@@ -1396,16 +1375,11 @@ function bindEvents() {
   document.getElementById('btnImportCurrentSheet').addEventListener('click', importSelectedSheet);
   document.getElementById('btnImportAllSheets').addEventListener('click', importAllSheets);
 
-  // Confirm modal buttons
-  document.getElementById('confirmCancelBtn').addEventListener('click', closeConfirmModal);
-  document.getElementById('confirmOkBtn').addEventListener('click', () => {
-    const fn = confirmCallback;
-    closeConfirmModal();
-    if (typeof fn === 'function') fn();
-  });
 }
 
 async function initApp() {
+  await AppSettings.load();
+  document.getElementById('inputLowThreshold').value = AppSettings.defaultLowStockThreshold;
   try {
     const state = await LocalDatabase.load();
     if (state) {

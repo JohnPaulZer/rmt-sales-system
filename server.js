@@ -14,6 +14,7 @@ app.use((req, res, next) => {
 });
 app.use(express.json({ limit: '8mb' }));
 const requireLogin = installAuth(app);
+require('./settings')(app, client, requireLogin);
 app.get('/api/health', async (req, res) => {
   try {
     await client.db().command({ ping: 1 });

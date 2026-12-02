@@ -30,28 +30,39 @@
   // Set the theme before the page paints, so reloads do not flash the other theme.
   applyTheme(savedTheme() || (systemTheme.matches ? 'dark' : 'light'));
 
+  async function fadeTheme(next) {
+    applyTheme(next, true);
+    // Keep feedback visible without a large moving reveal on reduced-motion devices.
+    await root.animate([{ opacity: 0.45 }, { opacity: 1 }], {
+      duration: reducedMotion.matches ? 250 : 400, easing: 'ease-out'
+    }).finished.catch(() => {});
+  }
+
   async function toggleTheme(button) {
     if (busy) return;
     const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
-    if (!document.startViewTransition || reducedMotion.matches) { applyTheme(next, true); return; }
     busy = true;
     const buttons = [...document.querySelectorAll('[data-theme-toggle]')];
     buttons.forEach(item => item.setAttribute('aria-disabled', 'true'));
     let transition;
     try {
+      if (!document.startViewTransition || reducedMotion.matches) {
+        await fadeTheme(next);
+        return;
+      }
       const bounds = button.getBoundingClientRect();
       const x = bounds.left + bounds.width / 2, y = bounds.top + bounds.height / 2;
       const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
       transition = document.startViewTransition(() => applyTheme(next, true));
       await transition.ready;
       await root.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] }, {
-        duration: 400, easing: 'ease-in-out', pseudoElement: '::view-transition-new(root)'
+        duration: 650, easing: 'ease-in-out', pseudoElement: '::view-transition-new(root)'
       }).finished;
       await transition.finished;
     } catch {
       transition?.skipTransition();
       if (transition) await transition.finished.catch(() => {});
-      applyTheme(next, true);
+      await fadeTheme(next);
     } finally {
       busy = false;
       buttons.forEach(item => item.removeAttribute('aria-disabled'));

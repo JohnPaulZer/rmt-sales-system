@@ -8,6 +8,7 @@ let browser;
 try {
  await new Promise((resolve,reject)=>{server.stdout.once('data',resolve);server.once('error',reject);server.once('exit',()=>reject(new Error('server exited')))});
  browser=await chromium.launch({channel:'msedge',headless:true});const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await require('./dialog-helpers.cjs')(page);
  await page.goto('http://localhost:3001');
  await page.locator('#loginUsername').fill('test-user');await page.locator('#loginPassword').fill('test-password');await page.locator('#loginSubmit').click();await page.locator('#loginScreen').waitFor({state:'hidden'});
  await page.waitForFunction(()=>document.querySelector('#databaseStatus').textContent==='Saved to local MongoDB');

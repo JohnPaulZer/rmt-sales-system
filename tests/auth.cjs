@@ -35,6 +35,7 @@ const { saveCredentials } = require('../auth');
     browser = await chromium.launch({ channel: 'msedge', headless: true });
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
     const page = await context.newPage();
+    await require('./dialog-helpers.cjs')(page);
     const errors = []; page.on('pageerror', err => errors.push(err.message));
     await page.goto(base + '/sales.html');
     await page.locator('#loginSubmit:not([disabled])').waitFor();

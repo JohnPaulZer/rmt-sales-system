@@ -14,7 +14,12 @@ function saveCredentials(username, password, file = credentialsPath()) {
   const salt = randomBytes(16).toString('hex');
   const record = { username: username.trim(), salt, hash: scryptSync(password, salt, 64).toString('hex') };
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(record, null, 2) + '\n', { mode: 0o600 });
+  const temporary = file + '.' + randomBytes(8).toString('hex') + '.tmp';
+  try {
+    fs.writeFileSync(temporary, JSON.stringify(record, null, 2) + '\n', { mode: 0o600, flag: 'wx' });
+    fs.renameSync(temporary, file);
+  } finally { if (fs.existsSync(temporary)) fs.unlinkSync(temporary); }
+  return record;
 }
 
 function installAuth(app) {
@@ -37,6 +42,11 @@ function installAuth(app) {
     for (const [token, session] of sessions) if (session.expires <= Date.now()) sessions.delete(token);
   }, 60000);
   cleanup.unref();
+  const requireLogin = (req, res, next) => {
+    if (!sessionFor(req)) return res.status(401).json({ error: 'Please log in to access the sales system.' });
+    if (req.method !== 'GET' && req.headers.origin !== `http://${req.headers.host}`) return res.sendStatus(403);
+    next();
+  };
 
   // All authentication changes must come from this app's browser origin.
   app.use('/api/auth', (req, res, next) => {
@@ -75,11 +85,34 @@ function installAuth(app) {
     res.set('Set-Cookie', cookie('') + '; Max-Age=0');
     res.json({ authenticated: false });
   });
-  return (req, res, next) => {
-    if (!sessionFor(req)) return res.status(401).json({ error: 'Please log in to access the sales system.' });
-    if (req.method !== 'GET' && req.headers.origin !== `http://${req.headers.host}`) return res.sendStatus(403);
-    next();
-  };
+  app.post('/api/auth/account', requireLogin, async (req, res) => {
+    if (Date.now() < blockedUntil) return res.status(429).json({ error: 'Too many attempts. Please wait one minute and try again.' });
+    const { username, currentPassword, newPassword = '', confirmPassword = '' } = req.body || {};
+    if (typeof username !== 'string' || !username.trim() || username.length > 100 ||
+        typeof currentPassword !== 'string' || !currentPassword || currentPassword.length > 256 ||
+        typeof newPassword !== 'string' || typeof confirmPassword !== 'string' ||
+        (newPassword && (newPassword.length < 8 || newPassword.length > 256)) || newPassword !== confirmPassword) {
+      return res.status(400).json({ error: 'Enter a username and your current password. A new password must be 8–256 characters and match its confirmation.' });
+    }
+    const previous = account;
+    try {
+      const hash = await deriveKey(currentPassword, previous.salt, 64);
+      if (!timingSafeEqual(hash, Buffer.from(previous.hash, 'hex'))) {
+        if (++failures >= 5) { blockedUntil = Date.now() + 60000; failures = 0; }
+        return res.status(401).json({ error: 'The current password is incorrect.' });
+      }
+      // A second update or logout may have completed while the hash was calculated.
+      if (account !== previous || !sessionFor(req)) return res.status(409).json({ error: 'Your account or session changed. Reload and try again.' });
+      account = saveCredentials(username, newPassword || currentPassword);
+      failures = 0;
+      sessions.clear();
+      const token = randomBytes(32).toString('hex');
+      sessions.set(token, { expires: Date.now() + lifetime });
+      res.set('Set-Cookie', cookie(token));
+      res.json({ username: account.username });
+    } catch { res.status(500).json({ error: 'Could not save your account. Your previous login details remain active. Please try again.' }); }
+  });
+  return requireLogin;
 }
 
 module.exports = { installAuth, saveCredentials };

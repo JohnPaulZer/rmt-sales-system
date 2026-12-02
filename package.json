@@ -11,7 +11,10 @@
     "start:local": "powershell -ExecutionPolicy Bypass -File start-local.ps1",
     "test": "node tests/excel.test.js",
     "test:auth": "node tests/auth.cjs",
-    "test:theme": "node tests/theme.cjs"
+    "test:theme": "node tests/theme.cjs",
+    "test:settings": "node tests/settings.cjs",
+    "test:dialogs": "node tests/dialogs.cjs",
+    "test:walkthrough": "node tests/walkthrough.cjs"
   },
   "keywords": [],
   "author": "",

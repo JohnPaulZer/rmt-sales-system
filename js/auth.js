@@ -41,6 +41,7 @@
     system.inert = false;
     password.value = '';
     document.querySelector('[data-tab="inventory"]').focus({ preventScroll: true });
+    if (animate) Walkthrough.offer();
   }
 
   document.getElementById('togglePassword').addEventListener('click', event => {
@@ -61,6 +62,7 @@
     } catch (err) {
       error.textContent = err.message; status.textContent = '';
       setBusy(false); password.focus();
+      AppDialog.notify(err.message, 'error', 'Unable to log in');
     }
   });
   async function logout(button) {
@@ -75,6 +77,7 @@
     } catch (err) {
       document.getElementById('logoutError').textContent = err.message;
       button.disabled = false;
+      AppDialog.notify(err.message, 'error', 'Unable to log out');
     }
   }
   document.getElementById('btnLogout').addEventListener('click', event => {
@@ -88,7 +91,10 @@
     try {
       const session = await request('/api/auth/session');
       if (session.authenticated) { await openSystem(); return; }
-    } catch { error.textContent = 'Cannot connect to the shop. Start the app using the desktop shortcut, then try again.'; }
+    } catch {
+      error.textContent = 'Cannot connect to the shop. Start the app using the desktop shortcut, then try again.';
+      AppDialog.notify(error.textContent, 'error', 'Connection problem');
+    }
     screen.hidden = false;
     screen.inert = false;
     status.textContent = ''; setBusy(false);
