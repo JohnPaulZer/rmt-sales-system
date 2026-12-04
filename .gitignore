@@ -1,10 +1,7 @@
-# Installed dependencies and package-manager caches
+
 node_modules/
 .npm/
 .pnpm-store/
-
-# Local app state: account credentials, MongoDB/SQLite data, previews,
-# downloaded build tools, desktop staging, and private Sites checkouts
 .local/
 /data/
 /mongodb/
@@ -14,8 +11,6 @@ node_modules/
 /exports/
 /receipts/
 /uploads/
-
-# Environment values and credentials (sanitized templates may be committed)
 .env
 .env.*
 !.env.example
@@ -37,8 +32,6 @@ secrets/
 *.pfx
 id_rsa
 id_ed25519
-
-# Private databases and their transaction/recovery files
 *.db
 *.db-*
 *.sqlite
@@ -47,8 +40,6 @@ id_ed25519
 *.sqlite3-*
 *.bson
 *.dump
-
-# Shop spreadsheets and exports, including the private workbooks used by tests
 *.xlsx
 *.xls
 *.xlsm
@@ -56,8 +47,6 @@ id_ed25519
 *.csv
 *.tsv
 ~$*
-
-# Generated installers, bundled runtimes, and deployment/download archives
 dist/
 /build/
 /out/
@@ -72,15 +61,11 @@ dist/
 *.tar
 *.tar.gz
 *.tgz
-
-# Logs and machine-specific process state
 *.log
 *.log.*
 *.pid
 *.pid.lock
 server-process.json
-
-# Test reports, browser authentication state, and coverage
 test-results/
 playwright-report/
 blob-report/
@@ -88,8 +73,6 @@ playwright/.auth/
 playwright/.cache/
 coverage/
 .nyc_output/
-
-# Temporary files, caches, screenshots, and editor backups
 .cache/
 .temp/
 .tmp/
@@ -106,8 +89,6 @@ temp/
 *.swp
 *.swo
 *~
-
-# Local editor settings and operating-system files
 .idea/
 .vscode/
 *.code-workspace
@@ -117,6 +98,3 @@ Thumbs.db
 ehthumbs.db
 [Dd]esktop.ini
 *.lnk
-
-# Keep app source, package-lock.json, compiled offline CSS, vendor JavaScript,
-# fonts, images, and license files tracked; the app requires these to run.
