@@ -8,7 +8,7 @@ Read [README-DESKTOP-OFFLINE.md](README-DESKTOP-OFFLINE.md) for installation, da
 
 ## Install on another computer
 
-Copy `dist/RickysMeatShop-Setup-1.1.0-x64.exe` to the other computer and run it. Leave the desktop shortcut selected. First launch opens a window to configure the single login account, then opens `http://127.0.0.1:3210`. Subsequent launches only require the shortcut. Installation is per Windows user and requires no internet downloads on the receiving computer.
+Copy `dist/RickysMeatShop-Setup-1.1.1-x64.exe` to the other computer and run it. Leave the desktop shortcut selected. First launch opens a window to configure the single login account, then opens `http://127.0.0.1:3210`. Subsequent launches only require the shortcut. Installation is per Windows user and requires no internet downloads on the receiving computer.
 
 The installer contains no private shop records or credentials. To transfer existing MongoDB records, export a backup from the old system and use **Import Excel Files → Replace Current Inventory → Import All Sheets** on the new empty installation. Set the login and global preferences separately. Full instructions are in the desktop guide.
 
@@ -40,7 +40,7 @@ On the original workspace, `npm run build:desktop` uses `.local/build-tools/inno
 
 The builder verifies the Node archive against official SHA-256 checksums, builds local CSS, stages an explicit allowlist of app files, installs production dependencies, includes licenses and compiles the installer. It never packages `.local`, real credentials or shop databases. Staging is kept under `.local` for inspection; `build-info.json` records the runtime version/checksum.
 
-Outputs are `dist/RickysMeatShop-Setup-1.1.0-x64.exe` and its `.sha256` checksum file. `dist/` is ignored by Git. The installer is unsigned; code-sign distribution releases where a trusted publisher is required.
+Outputs are `dist/RickysMeatShop-Setup-1.1.1-x64.exe` and its `.sha256` checksum file. `dist/` is ignored by Git. The installer is unsigned; code-sign distribution releases where a trusted publisher is required.
 
 Build references: [Node SQLite](https://nodejs.org/docs/latest-v24.x/api/sqlite.html), [Tailwind CLI](https://v3.tailwindcss.com/docs/installation), [Inno Setup](https://jrsoftware.org/).
 
@@ -72,6 +72,7 @@ For SQLite development, use Node 24, set `RMT_STORAGE=sqlite`, and point `RMT_DA
 | `sales.html`, `js/app.js` | Interface, stock, cart, sales and logs |
 | `server.js`, `storage.js`, `settings.js` | Protected API, storage adapters and preferences |
 | `auth.js`, `js/auth.js` | Password hashing, sessions, login animation and logout |
+| `js/loading.js`, `css/loading.css`, `assets/loading/` | Branded startup screen, local background/font, and replayable preview |
 | `js/database.js` | Save queue, status and conflict handling |
 | `js/excel-core.js`, `js/excel-ui.js` | Workbook processing and originals |
 | `js/dialogs.js`, `css/dialogs.css` | Modal notifications and confirmations |
@@ -84,6 +85,10 @@ For SQLite development, use Node 24, set `RMT_STORAGE=sqlite`, and point `RMT_DA
 | `tests/` | Excel, API, browser and offline checks |
 
 ## Data and configuration
+
+The startup screen uses the shop's existing logo over a warm butcher-shop background, with a cutting-board progress animation. It plays only on the first opening in a new app tab/window; reloads, logout, and return navigation in the same tab skip it. It stays visible for at least eight seconds, then completes and fades out over about one second. Estimated progress advances evenly and stays below 100% until the session check and, for signed-in users, app initialization finish. Reduced-motion preferences remove movement while keeping the eight-second reading time. Connection errors release the screen immediately to the existing login error state; startup requests time out after 15 seconds. All assets work offline.
+
+Open `/assets/loading/` on the running local app to inspect the standalone animation with Pause/Resume and Replay controls. Run `node scripts/prepare-loading-preview.cjs` to prepare a static, data-free preview under `.local/loading-site/dist`.
 
 Installed program files live in `%LOCALAPPDATA%\Programs\RickysMeatShop`. Persistent data lives separately in `%LOCALAPPDATA%\RickysMeatShop\data`: `shop.sqlite` stores records/preferences; `auth.json` stores the login. Updates and uninstalls preserve that folder. Stop the system before copying a full backup and keep any SQLite WAL/SHM files with the database.
 
@@ -101,9 +106,12 @@ For isolated launcher tests, `RMT_DESKTOP_DATA_DIR` and `RMT_DESKTOP_PORT` overr
 
 ## Validation
 
+The Excel-related checks use private local workbooks at `tests/fixtures/inventory.xlsx` and `tests/fixtures/rmt.xlsx`. These contain shop records and are excluded from Git, so a fresh clone needs those files supplied locally before running the Excel, integration, or offline checks. Keep real workbooks, database backups, and credentials out of commits. The loading-screen checks use isolated in-memory data and need no private workbooks.
+
 ```powershell
 npm test
 npm run test:offline
+npm run test:loading
 npm run test:auth
 npm run test:settings
 node tests/integration.cjs

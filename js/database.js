@@ -3,7 +3,7 @@ const LocalDatabase = (() => {
   let revision = 0, queue = Promise.resolve(), failed = false, pending = 0;
   const status = text => { document.getElementById('databaseStatus').textContent = text; };
   async function load() {
-    const response = await fetch('/api/state');
+    const response = await fetch('/api/state', { signal: AbortSignal.timeout(15000) });
     if (!response.ok) throw new Error(response.status === 401 ? 'Please log in to access the sales system.' : 'Cannot connect to the local database. Please try again.');
     const data = await response.json(); revision = data.revision;
     status('Connected to local database');

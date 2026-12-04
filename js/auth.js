@@ -10,7 +10,7 @@
   let busy = false;
 
   async function request(url, body) {
-    const response = await fetch(url, { credentials: 'same-origin', ...(body !== undefined ? {
+    const response = await fetch(url, { credentials: 'same-origin', signal: AbortSignal.timeout(15000), ...(body !== undefined ? {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
     } : {}) });
     const data = await response.json();
@@ -25,8 +25,10 @@
   async function openSystem(animate = false) {
     status.textContent = 'Opening your shop...';
     await initApp();
+    window.ShopLoading?.progress(92);
     system.hidden = false;
     screen.inert = true;
+    if (!animate) await window.ShopLoading?.finish();
     if (animate) {
       status.textContent = 'Login successful. Opening your shop...';
       submit.firstElementChild.textContent = 'Logged in';
@@ -73,7 +75,8 @@
       await request('/api/auth/logout', {});
       // Hide records immediately, including when navigating back from another page.
       system.hidden = true; system.inert = true;
-      location.replace('/');
+      // The startup screen consumes this one-time hint, including when storage is blocked.
+      location.replace('/?signed-out=1');
     } catch (err) {
       document.getElementById('logoutError').textContent = err.message;
       button.disabled = false;
@@ -88,16 +91,21 @@
   window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 
   (async () => {
+    let connectionFailed = false;
     try {
       const session = await request('/api/auth/session');
+      window.ShopLoading?.progress(35);
       if (session.authenticated) { await openSystem(); return; }
     } catch {
+      connectionFailed = true;
       error.textContent = 'Cannot connect to the shop. Start the app using the desktop shortcut, then try again.';
       AppDialog.notify(error.textContent, 'error', 'Connection problem');
     }
     screen.hidden = false;
-    screen.inert = false;
+    screen.inert = true;
     status.textContent = ''; setBusy(false);
+    await window.ShopLoading?.finish({ failed: connectionFailed });
+    screen.inert = false;
     document.getElementById('loginUsername').focus();
   })();
 })();

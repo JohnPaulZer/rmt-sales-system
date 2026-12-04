@@ -1,0 +1,13 @@
+Ricky's Meat Shop loading-screen assets
+
+butcher-shop.png was generated with the built-in image_gen tool for this project.
+Saved project asset: assets/loading/butcher-shop.png
+The existing assets/rickys-meat-shop-logo.png remains the brand logo.
+All animation, icons, lettering, progress values, and UI are rendered by HTML/CSS/JS.
+
+Final background-generation prompt:
+Use case: photorealistic-natural. Asset type: background photograph for a premium local butcher shop website loading screen. Create a wide 16:9 cinematic professional photograph, 1920x1080 composition. An inviting authentic modern butcher shop interior in warm cream, walnut wood, burgundy and charcoal. Beautiful warm brass pendant lights in upper corners, softly visible refrigerated glass meat counter along bottom, stainless steel work surfaces and upright wooden cutting boards at side edges, small sprigs of herbs on foreground counter. No people. Intentional soft photographic defocus and very shallow depth of field throughout, center especially quiet and empty, central 60% usable for a separate brand logo and typography. Warm realistic lighting, not overly dark, slight subtle red warmth in middle, appetizing clean trustworthy commercial photography. Real materials, gentle bokeh, softly blurred recognizable shop environment. No text, no letters, no logos, no UI, no borders, no fantasy, no dramatic smoke.
+
+BarlowCondensed-Bold.ttf is Barlow Condensed by Jeremy Tribby, distributed under
+the SIL Open Font License in OFL.txt.
+Source: https://github.com/google/fonts/tree/main/ofl/barlowcondensed

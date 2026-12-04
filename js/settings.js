@@ -4,7 +4,7 @@ const AppSettings = (() => {
   const accountFields = document.getElementById('accountSettingsFields');
   const inventoryFields = document.getElementById('inventorySettingsFields');
   async function request(url, method = 'GET', body) {
-    const response = await fetch(url, { method, ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) });
+    const response = await fetch(url, { method, signal: AbortSignal.timeout(15000), ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'The request could not be completed. Please try again.');
     return data;

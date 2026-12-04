@@ -1,6 +1,6 @@
 {
   "name": "sale",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "",
   "main": "tailwind.config.js",
   "directories": {
@@ -10,6 +10,7 @@
     "build:css": "tailwindcss -i ./css/tailwind.input.css -o ./css/tailwind.css --minify",
     "build:desktop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-desktop.ps1",
     "test:offline": "node tests/offline.cjs",
+    "test:loading": "node tests/loading.cjs",
     "start": "node server.js",
     "start:local": "powershell -ExecutionPolicy Bypass -File start-local.ps1",
     "test": "node tests/excel.test.js",

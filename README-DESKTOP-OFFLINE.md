@@ -4,7 +4,7 @@ The installer includes the application, Node.js runtime, dependencies, styles, i
 
 ## Install once on another desktop
 
-1. Copy `dist/RickysMeatShop-Setup-1.1.0-x64.exe` to a USB drive and then to the other computer. Copy the installer, not just a shortcut.
+1. Copy `dist/RickysMeatShop-Setup-1.1.1-x64.exe` to a USB drive and then to the other computer. Copy the installer, not just a shortcut.
 2. Run the installer under the Windows account that will use the shop system. Follow the wizard and leave **Create a desktop shortcut** selected. This is a per-user installation; administrator access normally is not needed.
 3. Choose **Open Ricky's Meat Shop** at the end, or double-click the desktop shortcut.
 4. On first launch, choose a username and password in the setup window and confirm the password (8–256 characters). Closing setup without saving lets you finish next time. This configures the one shop account; the app itself has login only, no signup page.
