@@ -48,4 +48,21 @@ app.put('/api/state', async (req, res) => {
 app.get('/', (req, res) => res.sendFile('sales.html', { root: __dirname }));
 app.get('/sales.html', (req, res) => res.sendFile('sales.html', { root: __dirname }));
 for (const dir of ['js', 'css', 'assets']) app.use('/' + dir, express.static(path.join(__dirname, dir)));
-client.connect().then(() => app.listen(port, '127.0.0.1', () => console.log(`RMT ready: http://localhost:${port} (${process.env.RMT_STORAGE === 'sqlite' ? 'SQLite' : 'MongoDB'})`))).catch(err => { console.error('The database could not start.', err.message); process.exitCode = 1; });
+let listener, shuttingDown = false;
+async function shutdown() {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  if (listener) await new Promise(resolve => listener.close(resolve));
+  await client.close();
+  if (process.connected) process.disconnect();
+}
+// The desktop owns this process. Closing/crashing the shell must not orphan SQLite.
+if (process.send) {
+  process.on('message', message => { if (message === 'shutdown') void shutdown(); });
+  process.on('disconnect', () => { void shutdown(); });
+}
+client.connect().then(async () => {
+  if (shuttingDown) return;
+  listener = app.listen(port, '127.0.0.1', () => console.log(`RMT ready: http://localhost:${port} (${process.env.RMT_STORAGE === 'sqlite' ? 'SQLite' : 'MongoDB'})`));
+  listener.on('error', async err => { console.error('The local server could not start.', err.message); await shutdown(); process.exitCode = 1; });
+}).catch(err => { console.error('The database could not start.', err.message); process.exitCode = 1; if (process.connected) process.disconnect(); });

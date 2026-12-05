@@ -3,11 +3,18 @@ const AppSettings = (() => {
   let lowStockThreshold = 10, revision = 0;
   const accountFields = document.getElementById('accountSettingsFields');
   const inventoryFields = document.getElementById('inventorySettingsFields');
-  async function request(url, method = 'GET', body) {
+  const pendingWrites = new Set();
+  function request(url, method = 'GET', body) {
+    const operation = (async () => {
     const response = await fetch(url, { method, signal: AbortSignal.timeout(15000), ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'The request could not be completed. Please try again.');
     return data;
+    })();
+    if (method === 'GET') return operation;
+    const tracked = operation.finally(() => pendingWrites.delete(tracked));
+    pendingWrites.add(tracked);
+    return tracked;
   }
   function message(id, text, error = false, notify = true) {
     const element = document.getElementById(id);
@@ -80,5 +87,5 @@ const AppSettings = (() => {
     } catch (err) { message('settingsConnectionMessage', err.message, true); }
     finally { button.disabled = false; }
   });
-  return { load, get defaultLowStockThreshold() { return lowStockThreshold; } };
+  return { load, flush: () => Promise.all([...pendingWrites]), get defaultLowStockThreshold() { return lowStockThreshold; } };
 })();

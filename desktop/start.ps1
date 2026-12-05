@@ -1,5 +1,11 @@
 param([switch]$NoBrowser)
 . "$PSScriptRoot\environment.ps1"
+if (-not $NoBrowser) {
+  $desktopExe = Join-Path $appRoot 'RickysMeatShop.exe'
+  if (-not (Test-Path -LiteralPath $desktopExe)) { throw 'The desktop application is missing. Reinstall Ricky''s Meat Shop.' }
+  Start-Process -FilePath $desktopExe -WorkingDirectory $appRoot
+  exit 0
+}
 $locked = $false
 $mutex = New-Object Threading.Mutex($false, "Local\RmtDesktopLaunch-$instanceId")
 try {

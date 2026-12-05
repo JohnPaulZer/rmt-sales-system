@@ -1,23 +1,23 @@
-﻿# Ricky's Meat Shop — Inventory & Sales
+# Ricky's Meat Shop — Inventory & Sales
 
 A local inventory and sales system with stock management, sales by weight, receipts, transaction logs, Excel import/export, account settings, animated light/dark themes, modal notifications, and a replayable 28-step walkthrough.
 
-**The Windows installer works offline and includes its runtime and SQLite database.** Users need Windows 10/11 x64 (Intel/AMD) and a modern browser. They do not need MongoDB, Node.js, npm, VS Code, or coding tools. Styles, images, and Excel processing are bundled locally.
+**The Windows installer works offline and includes its runtime and SQLite database.** Users need Windows 10/11 x64 (Intel/AMD). The system opens in its own Electron desktop window; no separate browser is required. They do not need MongoDB, Node.js, npm, VS Code, or coding tools. Styles, images, and Excel processing are bundled locally.
 
 Read [README-DESKTOP-OFFLINE.md](README-DESKTOP-OFFLINE.md) for installation, daily use, transfers, backups, and troubleshooting.
 
 ## Install on another computer
 
-Copy `dist/RickysMeatShop-Setup-1.1.1-x64.exe` to the other computer and run it. Leave the desktop shortcut selected. First launch opens a window to configure the single login account, then opens `http://127.0.0.1:3210`. Subsequent launches only require the shortcut. Installation is per Windows user and requires no internet downloads on the receiving computer.
+Copy `dist/RickysMeatShop-Setup-1.2.2-x64.exe` to the other computer and run it. Leave the desktop shortcut selected. First launch opens a window to configure the single login account, then opens the desktop app window. Subsequent launches only require the shortcut. Installation is per Windows user and requires no internet downloads on the receiving computer.
 
 The installer contains no private shop records or credentials. To transfer existing MongoDB records, export a backup from the old system and use **Import Excel Files → Replace Current Inventory → Import All Sheets** on the new empty installation. Set the login and global preferences separately. Full instructions are in the desktop guide.
 
 ## Architecture and existing data
 
 ```text
-Desktop shortcut -> desktop/start.ps1 -> bundled Node.js + Express
-                                    -> embedded SQLite database
-                                    -> browser at http://127.0.0.1:3210
+Desktop shortcut -> RickysMeatShop.exe (Electron window)
+                 -> bundled Node.js + Express at 127.0.0.1:3210
+                 -> embedded SQLite database
 ```
 
 The frontend uses HTML, CSS and plain JavaScript. Tailwind is compiled at build time; SheetJS processes workbooks locally. `storage.js` supports SQLite and MongoDB with the same atomic revision checks, preventing stale browser tabs from overwriting newer records.
@@ -28,7 +28,7 @@ Passwords are salted and hashed. Login sessions use HttpOnly, SameSite cookies. 
 
 ## Build the Windows installer (maintainer only)
 
-The build computer needs Windows, PowerShell, Node.js/npm, internet access and the Inno Setup compiler. Ordinary users do not need these tools. This release uses **Inno Setup 6.4.3** and bundles **Node.js 24.23.0 for Windows x64**. Review the applicable compiler license when choosing another version.
+The build computer needs Windows, PowerShell, Node.js 22.12+ / npm, internet access and the Inno Setup compiler. Ordinary users do not need these tools. This release uses **Inno Setup 6.4.3** and bundles **Node.js 24.23.0 for Windows x64** and **Electron 45.6.1**. `npm ci` downloads Electron using its verified distribution; all required runtimes are then included in the installer. Review the applicable compiler license when choosing another version.
 
 ```powershell
 npm ci
@@ -40,7 +40,9 @@ On the original workspace, `npm run build:desktop` uses `.local/build-tools/inno
 
 The builder verifies the Node archive against official SHA-256 checksums, builds local CSS, stages an explicit allowlist of app files, installs production dependencies, includes licenses and compiles the installer. It never packages `.local`, real credentials or shop databases. Staging is kept under `.local` for inspection; `build-info.json` records the runtime version/checksum.
 
-Outputs are `dist/RickysMeatShop-Setup-1.1.1-x64.exe` and its `.sha256` checksum file. `dist/` is ignored by Git. The installer is unsigned; code-sign distribution releases where a trusted publisher is required.
+Outputs are `dist/RickysMeatShop-Setup-1.2.2-x64.exe` and its `.sha256` checksum file. `dist/` is ignored by Git. The installer is unsigned; code-sign distribution releases where a trusted publisher is required.
+
+Run `npm run test:desktop` after building to check the packaged Electron app using temporary credentials and a temporary SQLite database. This covers login, stock/sales, Excel import/export, window reuse, close guards and persistence after restart. `npm run test:offline` covers the underlying offline API and workbook restore workflow. These tests do not use shop records.
 
 Build references: [Node SQLite](https://nodejs.org/docs/latest-v24.x/api/sqlite.html), [Tailwind CLI](https://v3.tailwindcss.com/docs/installation), [Inno Setup](https://jrsoftware.org/).
 
@@ -50,7 +52,7 @@ Build references: [Node SQLite](https://nodejs.org/docs/latest-v24.x/api/sqlite.
 
 ## Run the existing MongoDB source project
 
-Source development needs Node.js 20.19+ and MongoDB Community Server. This setup is separate from the installer:
+Source development needs Node.js 22.12+ and MongoDB Community Server. This setup is separate from the installer:
 
 ```powershell
 npm ci
@@ -58,10 +60,10 @@ npm run build:css
 # Only for a new checkout; this replaces the configured account:
 powershell -NoProfile -ExecutionPolicy Bypass -File configure-login.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File install-shortcut.ps1
-npm run start:local
+npm run start:desktop
 ```
 
-Skip account configuration if keeping `.local/auth.json`. The source shortcut uses installed Node/MongoDB and opens `http://localhost:3000`. `npm start` starts only the server. Do not open `sales.html` directly. The launcher reuses MongoDB on port 27017 or starts the installed server using `.local/mongodb`.
+Skip account configuration if keeping `.local/auth.json`. The source shortcut and `npm run start:desktop` open Electron using the existing Node/MongoDB account and database at port 3000. The source server and MongoDB remain running when that window closes; the installed SQLite app owns and stops its own server. `npm run start:local` retains browser access for development. `npm start` starts only the server. Do not open `sales.html` directly. The launcher reuses MongoDB on port 27017 or starts the installed server using `.local/mongodb`.
 
 For SQLite development, use Node 24, set `RMT_STORAGE=sqlite`, and point `RMT_DATA_DIR` and `RMT_AUTH_FILE` to isolated data/account paths before `npm start`. Never point tests at real records.
 
@@ -79,7 +81,7 @@ For SQLite development, use Node 24, set `RMT_STORAGE=sqlite`, and point `RMT_DA
 | `js/walkthrough.js`, `css/walkthrough.css` | Tour and safe practice examples |
 | `js/theme.js`, `css/theme.css` | Animated theme switching |
 | `tailwind.config.js`, `css/tailwind.input.css`, `css/tailwind.css` | Local stylesheet inputs/output |
-| `desktop/` | Installed-app startup, account setup and stop utility |
+| `desktop/` | Electron window, secure session, first-run account setup, server lifecycle and stop utility |
 | `scripts/build-desktop.ps1`, `scripts/desktop.iss` | Packaging and installer definition |
 | `start-local.ps1`, `install-shortcut.ps1` | Existing MongoDB source launcher/shortcut |
 | `tests/` | Excel, API, browser and offline checks |

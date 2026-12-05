@@ -20,7 +20,7 @@ OutputDir={#OutputDir}
 OutputBaseFilename=RickysMeatShop-Setup-{#AppVersion}-x64
 SetupIconFile={#StageDir}\assets\icon.ico
 UninstallDisplayIcon={app}\assets\icon.ico
-Compression=lzma2
+Compression=lzma2/fast
 SolidCompression=yes
 WizardStyle=modern
 CloseApplications=no
@@ -33,14 +33,14 @@ Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs c
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: checkedonce
 
 [Icons]
-Name: "{userdesktop}\Ricky's Meat Shop"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\desktop\start.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\assets\icon.ico"; Tasks: desktopicon
-Name: "{group}\Ricky's Meat Shop"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\desktop\start.ps1"""; IconFilename: "{app}\assets\icon.ico"
+Name: "{userdesktop}\Ricky's Meat Shop"; Filename: "{app}\RickysMeatShop.exe"; WorkingDir: "{app}"; IconFilename: "{app}\assets\icon.ico"; Tasks: desktopicon
+Name: "{group}\Ricky's Meat Shop"; Filename: "{app}\RickysMeatShop.exe"; WorkingDir: "{app}"; IconFilename: "{app}\assets\icon.ico"
 Name: "{group}\Stop Ricky's Meat Shop"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\desktop\stop.ps1"""; IconFilename: "{app}\assets\icon.ico"
 Name: "{group}\User guide"; Filename: "{app}\README-DESKTOP-OFFLINE.md"
 Name: "{group}\Shop data folder"; Filename: "{localappdata}\RickysMeatShop\data"
 
 [Run]
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\desktop\start.ps1"""; Description: "Open Ricky's Meat Shop"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\RickysMeatShop.exe"; Description: "Open Ricky's Meat Shop"; Flags: nowait postinstall skipifsilent
 
 [Code]
 function IsShopStopped(): Boolean;
@@ -56,7 +56,7 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
-  if not IsShopStopped() then Result := 'Log out, close the sales tabs, then use Start menu > Ricky''s Meat Shop > Stop Ricky''s Meat Shop. Click Next to retry.';
+  if not IsShopStopped() then Result := 'Close Ricky''s Meat Shop before updating. For an older browser version, use Start menu > Ricky''s Meat Shop > Stop Ricky''s Meat Shop. Click Next to retry.';
 end;
 
 function InitializeUninstall(): Boolean;

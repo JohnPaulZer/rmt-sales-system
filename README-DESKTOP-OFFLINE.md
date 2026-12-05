@@ -1,14 +1,14 @@
-﻿# Desktop installation and offline user guide
+# Desktop installation and offline user guide
 
-The installer includes the application, Node.js runtime, dependencies, styles, images, Excel processing and an embedded SQLite database. The receiving computer needs **Windows 10/11 x64 (Intel/AMD) and a modern browser such as Edge**. It does not need MongoDB, npm, VS Code or coding tools. Internet is not needed to install the completed package or use the system.
+The installer includes the desktop application, Electron, Node.js runtime, dependencies, styles, images, Excel processing and an embedded SQLite database. The receiving computer needs **Windows 10/11 x64 (Intel/AMD)**. It does not need a separate browser, MongoDB, npm, VS Code or coding tools. Internet is not needed to install the completed package or use the system.
 
 ## Install once on another desktop
 
-1. Copy `dist/RickysMeatShop-Setup-1.1.1-x64.exe` to a USB drive and then to the other computer. Copy the installer, not just a shortcut.
+1. Copy `dist/RickysMeatShop-Setup-1.2.2-x64.exe` to a USB drive and then to the other computer. Copy the installer, not just a shortcut.
 2. Run the installer under the Windows account that will use the shop system. Follow the wizard and leave **Create a desktop shortcut** selected. This is a per-user installation; administrator access normally is not needed.
 3. Choose **Open Ricky's Meat Shop** at the end, or double-click the desktop shortcut.
 4. On first launch, choose a username and password in the setup window and confirm the password (8–256 characters). Closing setup without saving lets you finish next time. This configures the one shop account; the app itself has login only, no signup page.
-5. Your browser opens `http://127.0.0.1:3210`. Log in using the credentials you chose.
+5. The app opens in its own window, without browser tabs or an address bar. Log in using the credentials you chose.
 6. A new installation has no shop records. Add stock or transfer records using the instructions below.
 
 The package does not contain this developer computer's password or live database. It is currently unsigned, so Windows may show an unknown-publisher warning. Use only an installer you built or obtained from a trusted source. A companion `.sha256` checksum file is generated for verifying copies.
@@ -16,12 +16,14 @@ The package does not contain this developer computer's password or live database
 ## Daily offline use
 
 1. Sign in to the same Windows account used during installation.
-2. Double-click **Ricky's Meat Shop**. It starts the local server/database in the background and opens your browser.
+2. Double-click **Ricky's Meat Shop**. It starts the local database and opens the app window.
 3. Log in and work. No terminal commands or internet connection are needed.
 4. Check **Settings → Data & backups** for **Saved to local database** after changes.
 5. Export a backup regularly. Log out and confirm when finished.
 
-Repeated shortcut clicks reuse the running system. Closing the browser does not stop the background server or necessarily log you out. Windows shutdown stops it; the next launch reads the saved records.
+On the login screen, **Remember me** is optional and initially unchecked. A successful login with it checked remembers only the username on this computer for 15 days from that login, including after logout or closing the app. It does not save the password or keep you signed in. Unchecking clears the remembered username; after expiry the username field is empty again.
+
+Repeated shortcut clicks bring the existing app window forward. Closing the installed app waits for pending saves, warns about an unfinished cart or failed save, logs out, and stops its database server. The next launch reads the saved records. Excel exports use a Windows Save dialog. The desktop window has its own theme/tour preferences; these may differ from your previous browser.
 
 Startup at Windows sign-in is optional: press **Windows + R**, enter `shell:startup`, and copy the installed shortcut there. Remove that copy to disable it. The installer does not enable this automatically.
 
@@ -60,13 +62,14 @@ Program files normally live in `%LOCALAPPDATA%\Programs\RickysMeatShop`. Your re
 - `shop.sqlite-wal` and `shop.sqlite-shm`: database sidecar files when present.
 - `auth.json`: username and salted password hash.
 - `server.log`, `server-error.log`: startup diagnostics.
-- `server-process.json`: process tracking, not shop records.
+- `desktop-profile/`: desktop window preferences and local fallback storage.
+- `server-process.json`: legacy browser launcher process tracking, when present; not shop records.
 
 Open the folder using **Start menu → Ricky's Meat Shop → Shop data folder** or paste the path in File Explorer. `%LOCALAPPDATA%` belongs to the current Windows user.
 
 To preserve everything, including credentials and preferences, when moving between installed desktop versions:
 
-1. Log out, close sales tabs, then run **Start menu → Ricky's Meat Shop → Stop Ricky's Meat Shop**. Confirm only after changes are saved.
+1. Close the app after changes are saved. When upgrading from a browser version, also run **Start menu → Ricky's Meat Shop → Stop Ricky's Meat Shop** to stop its background server.
 2. Copy the entire `data` folder to a separate backup drive. Do not copy a live database. Keep any SQLite sidecar files together with their database.
 3. Install the app on the destination and keep it stopped. Back up any existing destination records first.
 4. Restore `shop.sqlite`, any matching `shop.sqlite-wal`/`shop.sqlite-shm`, and `auth.json` into the destination data folder. Restore a coherent backup, not a mixture of different backups. Do not copy `server-process.json`. If replacing an existing database, move its database and sidecars together to a backup folder first, so old sidecars are not mixed with the restored file.
@@ -76,7 +79,7 @@ Keep backups containing login details private. The database is local but this ap
 
 ## Updates, reinstalling and uninstalling
 
-Before an update, export a backup, log out, close sales tabs and use **Stop Ricky's Meat Shop** from the Start menu. Run the new installer under the same Windows account in the same installation folder. Setup refuses to update a running instance. Records and credentials are outside the program folder and remain intact.
+Before an update, export a backup and close the app. For older browser versions, also use **Stop Ricky's Meat Shop** from the Start menu. Run the new installer under the same Windows account in the same installation folder. Setup refuses to update a running instance. Records and credentials are outside the program folder and remain intact.
 
 Uninstall using Windows **Installed apps** after stopping the system. Uninstall intentionally preserves the data folder. Reinstalling under the same Windows account reuses the saved account and records. Manually deleting the data folder resets both; do that only intentionally after making a backup.
 
@@ -85,9 +88,9 @@ Uninstall using Windows **Installed apps** after stopping the system. Uninstall 
 | Problem | What to check |
 | --- | --- |
 | Copied shortcut does not work elsewhere | Install the complete EXE on that computer. Shortcuts only point to installed files. |
-| Browser cannot connect | Open the shortcut first and wait. Review `server-error.log` in the data folder. |
+| App cannot start | Review `server-error.log` in the data folder. Stop any older browser version before reopening the app. |
 | Port is in use | Port 3210 must be available. Stop the conflicting app; this launcher does not open a different installation's database. |
-| Installer says the system is running | Log out and use the Start menu Stop entry. Closing only the browser is insufficient. |
+| Installer says the system is running | Log out and use the Start menu Stop entry. For an older browser version, closing only the browser is insufficient. |
 | First-run setup appears again | Setup was cancelled or you are using a different Windows account/data folder. |
 | Records seem missing | Check the Windows account and address. The old MongoDB source app at port 3000 is separate from the desktop app at port 3210. |
 | Save fails / unsaved warning | Export a backup before reloading; check free disk space and database status. |

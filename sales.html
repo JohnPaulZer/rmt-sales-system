@@ -15,7 +15,7 @@
   <script src="js/vendor/xlsx.full.min.js" defer></script>
   <!-- Custom layout and responsive styles -->
   <link rel="stylesheet" href="css/styles.css?v=hidden-scrollbars" />
-  <link rel="stylesheet" href="css/login.css?v=swipe-800" />
+  <link rel="stylesheet" href="css/login.css?v=remember-username-1" />
   <link rel="stylesheet" href="css/theme.css?v=animated-reveal-2" />
   <link rel="stylesheet" href="css/dialogs.css?v=1" />
   <link rel="stylesheet" href="css/walkthrough.css?v=2" />
@@ -40,6 +40,10 @@
           <input id="loginPassword" name="password" type="password" autocomplete="current-password" required maxlength="256" placeholder="Enter your password" />
           <button id="togglePassword" type="button" aria-label="Show password" aria-pressed="false">Show</button>
         </div>
+        <label class="login-remember" for="rememberUsername">
+          <input id="rememberUsername" name="rememberUsername" type="checkbox" />
+          <span>Remember me</span>
+        </label>
         <p id="loginError" class="login-error" role="alert"></p>
         <button id="loginSubmit" class="login-submit" type="submit" disabled><span>Connecting...</span><span aria-hidden="true">&rarr;</span></button>
         <p id="loginStatus" class="login-status" role="status" aria-live="polite"></p>
@@ -899,6 +903,6 @@
   <script src="js/settings.js?v=1" defer></script>
   <script src="js/app.js" defer></script>
   <script src="js/walkthrough.js?v=2" defer></script>
-  <script src="js/auth.js?v=startup-only-1" defer></script>
+  <script src="js/auth.js?v=remember-username-1" defer></script>
 </body>
 </html>

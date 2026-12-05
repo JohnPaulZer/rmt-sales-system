@@ -1,20 +1,24 @@
 {
   "name": "sale",
-  "version": "1.1.1",
-  "description": "",
-  "main": "tailwind.config.js",
+  "version": "1.2.2",
+  "description": "Ricky's Meat Shop desktop inventory and sales",
+  "main": "desktop/main.cjs",
   "directories": {
     "test": "tests"
   },
   "scripts": {
+    "postinstall": "node node_modules/electron/install.js",
     "build:css": "tailwindcss -i ./css/tailwind.input.css -o ./css/tailwind.css --minify",
     "build:desktop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-desktop.ps1",
     "test:offline": "node tests/offline.cjs",
+    "test:desktop": "node tests/desktop.cjs",
+    "start:desktop": "electron . --source",
     "test:loading": "node tests/loading.cjs",
     "start": "node server.js",
     "start:local": "powershell -ExecutionPolicy Bypass -File start-local.ps1",
     "test": "node tests/excel.test.js",
     "test:auth": "node tests/auth.cjs",
+    "test:remember": "node tests/remember-username.cjs",
     "test:theme": "node tests/theme.cjs",
     "test:settings": "node tests/settings.cjs",
     "test:dialogs": "node tests/dialogs.cjs",
@@ -29,6 +33,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
+    "electron": "45.6.1",
     "tailwindcss": "3.4.17"
   }
 }

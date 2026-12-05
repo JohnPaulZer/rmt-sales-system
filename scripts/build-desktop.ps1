@@ -29,10 +29,22 @@ finally { Pop-Location }
 $runtimeDir = Join-Path $stage 'runtime'
 New-Item -ItemType Directory -Path $runtimeDir | Out-Null
 foreach ($file in @('node.exe', 'LICENSE')) { Copy-Item -LiteralPath (Join-Path $cache "node-$NodeVersion-win-x64\$file") -Destination $runtimeDir }
+# Electron ships its own renderer; the separate Node runtime keeps SQLite's ABI stable.
+$electronDist = Join-Path $root 'node_modules\electron\dist'
+if (-not (Test-Path -LiteralPath (Join-Path $electronDist 'electron.exe'))) { throw 'Electron is missing. Run npm ci first.' }
+Copy-Item -Path (Join-Path $electronDist '*') -Destination $stage -Recurse
+Rename-Item -LiteralPath (Join-Path $stage 'electron.exe') -NewName 'RickysMeatShop.exe'
+$shellApp = Join-Path $stage 'resources\app'
+New-Item -ItemType Directory -Path $shellApp -Force | Out-Null
+Copy-Item -LiteralPath (Join-Path $root 'desktop\main.cjs') -Destination (Join-Path $shellApp 'main.cjs')
+$version = (Get-Content 'package.json' -Raw | ConvertFrom-Json).version
+$shellManifest = @{ name = 'rickys-meat-shop'; productName = "Ricky's Meat Shop"; version = $version; main = 'main.cjs' } | ConvertTo-Json
+[IO.File]::WriteAllText((Join-Path $shellApp 'package.json'), $shellManifest)
 # Preserve bundled dependency notices, plus the build-time CSS license.
 Copy-Item -LiteralPath (Join-Path $root 'node_modules\tailwindcss\LICENSE') -Destination (Join-Path $stage 'css\TAILWIND-LICENSE.txt')
 $version = (Get-Content 'package.json' -Raw | ConvertFrom-Json).version
-@{ version = $version; node = $NodeVersion; nodeArchiveSHA256 = $hash; builtUTC = [DateTime]::UtcNow.ToString('o') } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $stage 'build-info.json')
+$electronVersion = (Get-Content (Join-Path $root 'node_modules\electron\package.json') -Raw | ConvertFrom-Json).version
+@{ version = $version; electron = $electronVersion; node = $NodeVersion; nodeArchiveSHA256 = $hash; builtUTC = [DateTime]::UtcNow.ToString('o') } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $stage 'build-info.json')
 $out = Join-Path $root 'dist'
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 & $IsccPath /Q "/DStageDir=$stage" "/DOutputDir=$out" "/DAppVersion=$version" (Join-Path $PSScriptRoot 'desktop.iss')

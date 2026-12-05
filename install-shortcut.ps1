@@ -2,10 +2,11 @@ $ErrorActionPreference = 'Stop'
 $shell = New-Object -ComObject WScript.Shell
 $shortcutPath = Join-Path ([Environment]::GetFolderPath('Desktop')) "Ricky's Meat Shop.lnk"
 $shortcut = $shell.CreateShortcut($shortcutPath)
-$shortcut.TargetPath = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-$shortcut.Arguments = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + (Join-Path $PSScriptRoot 'start-local.ps1') + '" -Background'
+$shortcut.TargetPath = Join-Path $PSScriptRoot 'node_modules\electron\dist\electron.exe'
+if (-not (Test-Path -LiteralPath $shortcut.TargetPath)) { throw 'Run npm ci before creating the desktop shortcut.' }
+$shortcut.Arguments = '"' + $PSScriptRoot + '" --source'
 $shortcut.WorkingDirectory = $PSScriptRoot
-$shortcut.Description = 'Start the sales app and MongoDB, then open the browser.'
+$shortcut.Description = 'Open the desktop sales application with the existing MongoDB records.'
 $shortcut.IconLocation = (Join-Path $PSScriptRoot 'assets\icon.ico') + ',0'
 $shortcut.Save()
 Write-Host "Desktop shortcut created: $shortcutPath"

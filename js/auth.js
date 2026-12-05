@@ -5,9 +5,32 @@
   const form = document.getElementById('loginForm');
   const submit = document.getElementById('loginSubmit');
   const password = document.getElementById('loginPassword');
+  const username = document.getElementById('loginUsername');
+  const remember = document.getElementById('rememberUsername');
+  const rememberedKey = 'rmt_remembered_username_v1';
+  const rememberDuration = 15 * 24 * 60 * 60 * 1000;
   const error = document.getElementById('loginError');
   const status = document.getElementById('loginStatus');
   let busy = false;
+
+  function forgetUsername() {
+    try { localStorage.removeItem(rememberedKey); } catch { /* Login works without local storage. */ }
+  }
+  try {
+    const saved = JSON.parse(localStorage.getItem(rememberedKey));
+    if (saved && typeof saved.username === 'string' && saved.username.trim() && saved.username.length <= 100 &&
+        Number.isFinite(saved.expiresAt) && saved.expiresAt > Date.now()) {
+      username.value = saved.username;
+      remember.checked = true;
+    } else { forgetUsername(); }
+  } catch { forgetUsername(); }
+  remember.addEventListener('change', () => { if (!remember.checked) forgetUsername(); });
+  function rememberUsername(value) {
+    if (!remember.checked) { forgetUsername(); return; }
+    try {
+      localStorage.setItem(rememberedKey, JSON.stringify({ username: value, expiresAt: Date.now() + rememberDuration }));
+    } catch { /* A storage restriction must not prevent a successful login. */ }
+  }
 
   async function request(url, body) {
     const response = await fetch(url, { credentials: 'same-origin', signal: AbortSignal.timeout(15000), ...(body !== undefined ? {
@@ -19,6 +42,7 @@
   }
   function setBusy(value, label = 'Log in') {
     busy = value; submit.disabled = value;
+    remember.disabled = value;
     submit.firstElementChild.textContent = label;
     form.setAttribute('aria-busy', String(value));
   }
@@ -59,7 +83,8 @@
     error.textContent = ''; status.textContent = '';
     setBusy(true, 'Logging in...');
     try {
-      await request('/api/auth/login', { username: form.elements.username.value.trim(), password: password.value });
+      const session = await request('/api/auth/login', { username: username.value.trim(), password: password.value });
+      rememberUsername(session.username);
       await openSystem(true);
     } catch (err) {
       error.textContent = err.message; status.textContent = '';
