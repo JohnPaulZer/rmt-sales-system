@@ -1,11 +1,10 @@
 'use strict';
 const { app, BrowserWindow, dialog, Menu, session } = require('electron');
-const { spawn, execFile } = require('node:child_process');
-const { promisify } = require('node:util');
+const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const run = promisify(execFile);
+const runScript = require('./run-script.cjs');
 const root = app.isPackaged ? path.dirname(process.execPath) : path.resolve(__dirname, '..');
 // The developer's shortcut continues using the original MongoDB account and records.
 const source = !app.isPackaged && process.argv.includes('--source');
@@ -13,12 +12,24 @@ const data = source ? path.join(root, '.local') : path.resolve(process.env.RMT_D
 const port = Number(source ? process.env.PORT || 3000 : process.env.RMT_DESKTOP_PORT || 3210);
 const base = `http://127.0.0.1:${port}`;
 const instance = crypto.createHash('sha256').update(data.toLowerCase()).digest('hex').slice(0, 24).toUpperCase();
-const powershell = path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
 fs.mkdirSync(data, { recursive: true });
 app.setPath('userData', path.join(data, 'desktop-profile'));
 app.setAppUserModelId('RickysMeatShop.Desktop');
-let window, server, stopping = false, closing = false, downloads = 0;
-const ps = (script, args = []) => run(powershell, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(root, script), ...args], { windowsHide: true, cwd: root, env: { ...process.env, RMT_DESKTOP_DATA_DIR: data } });
+let window, server, stopping = false, closing = false, downloads = 0, appLoaded = false;
+const startup = new AbortController();
+const log = message => {
+  try { fs.appendFileSync(path.join(data, 'desktop.log'), `${new Date().toISOString()} ${message}\n`); }
+  catch { /* A logging failure must not hide the window. */ }
+};
+const ps = (script, options = {}) => runScript(root, data, script, { ...options, signal: startup.signal });
+async function within(promise, milliseconds, message) {
+  let timer;
+  try {
+    return await Promise.race([promise, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(message)), milliseconds);
+    })]);
+  } finally { clearTimeout(timer); }
+}
 const health = async () => {
   try { return await (await fetch(`${base}/api/health`, { signal: AbortSignal.timeout(1000) })).json(); }
   catch { return null; }
@@ -26,7 +37,8 @@ const health = async () => {
 async function startServer() {
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Invalid desktop port.');
   if (source) {
-    await ps('start-local.ps1', ['-Background', '-NoBrowser']);
+    log('Starting source database launcher');
+    await ps('start-local.ps1', { args: ['-Background', '-NoBrowser'] });
     const status = await health();
     if (!status?.ready || status.app !== 'rmt-sales' || status.storage !== 'mongodb') throw new Error('The original sales database could not start.');
     return true;
@@ -34,9 +46,12 @@ async function startServer() {
   if (await health()) throw new Error('The desktop port is already in use. Close the previous version using Start menu > Ricky\'s Meat Shop > Stop Ricky\'s Meat Shop, then try again.');
   const auth = path.join(data, 'auth.json');
   if (!fs.existsSync(auth)) {
-    await ps('desktop/setup-account.ps1');
+    log('Waiting for first-time account setup');
+    await showStatus('Set up your shop account', 'Choose your username and password in the first-time setup window.');
+    await ps('desktop/setup-account.ps1', { timeout: 0 }); // Allow time for the user to choose credentials.
     if (!fs.existsSync(auth)) return false; // First-time setup was cancelled.
   }
+  if (stopping) return false;
   const runtime = path.join(root, 'runtime', 'node.exe');
   if (!fs.existsSync(runtime)) throw new Error('The bundled runtime is missing. Reinstall Ricky\'s Meat Shop.');
   const out = fs.openSync(path.join(data, 'server.log'), 'a');
@@ -50,9 +65,11 @@ async function startServer() {
   let failure;
   server.on('error', error => { failure = error; });
   server.on('exit', () => {
-    if (window && !stopping) dialog.showMessageBox(window, { type: 'error', title: 'Database stopped', message: 'The local database stopped unexpectedly. Export a backup of any unsaved changes, then reopen the app.' });
+    if (appLoaded && window && !stopping) dialog.showMessageBox(window, { type: 'error', title: 'Database stopped', message: 'The local database stopped unexpectedly. Export a backup of any unsaved changes, then reopen the app.' });
   });
-  for (let attempt = 0; attempt < 80; attempt++) {
+  const deadline = Date.now() + 30000;
+  while (Date.now() < deadline) {
+    if (stopping) return false;
     if (failure) throw failure;
     if (server.exitCode !== null) throw new Error(`The database could not start. See ${path.join(data, 'server-error.log')}`);
     const status = await health();
@@ -63,7 +80,8 @@ async function startServer() {
 }
 async function stopServer() {
   stopping = true;
-  if (!server || server.exitCode !== null || server.signalCode !== null) return;
+  startup.abort();
+  if (!server?.pid || server.exitCode !== null || server.signalCode !== null) return;
   await new Promise(resolve => {
     const timer = setTimeout(() => server.kill(), 5000);
     server.once('exit', () => { clearTimeout(timer); resolve(); });
@@ -75,6 +93,12 @@ async function closeWindow() {
   if (closing) return;
   closing = true;
   try {
+    if (!appLoaded) {
+      await stopServer();
+      window.destroy();
+      app.quit();
+      return;
+    }
     if (downloads) throw new Error('A backup is still being saved. Wait for it to finish before closing.');
     // Wait for stock/sales writes and any account/preferences request already in flight.
     await window.webContents.executeJavaScript(`(async () => {
@@ -94,6 +118,20 @@ async function closeWindow() {
     const answer = await dialog.showMessageBox(window, { type: 'warning', title: 'Changes may not be saved', message: error.message, detail: 'Keep working to save your changes or export a backup. Closing now may lose unsaved changes.', buttons: ['Keep working', 'Close without saving'], defaultId: 0, cancelId: 0 });
     if (answer.response === 1) { await stopServer(); window.destroy(); app.quit(); }
   } finally { closing = false; }
+}
+function showWindow() {
+  if (!window || window.isDestroyed()) return;
+  if (window.isMinimized()) window.restore();
+  window.show();
+  window.focus();
+}
+function showStatus(title, message) {
+  const escape = value => value.replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`);
+  return within(window.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(`<!doctype html>
+    <html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>Ricky's Meat Shop</title>
+    <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#fafaf9;color:#292524;font:18px 'Segoe UI',sans-serif}main{max-width:600px;padding:48px}h1{font-size:28px}p{line-height:1.6;overflow-wrap:anywhere}</style></head>
+    <body><main><p>Ricky's Meat Shop</p><h1>${escape(title)}</h1><p>${escape(message)}</p></main></body></html>`)),
+    30000, 'The startup window could not load. Please close and reopen the app.');
 }
 function openWindow() {
   Menu.setApplicationMenu(null);
@@ -119,7 +157,7 @@ function openWindow() {
   });
   window = new BrowserWindow({
     title: "Ricky's Meat Shop", width: 1440, height: 940, minWidth: 1000, minHeight: 680,
-    icon: path.join(root, 'assets', 'icon.ico'), backgroundColor: '#fafaf9', show: false,
+    icon: path.join(root, 'assets', 'icon.ico'), backgroundColor: '#fafaf9', show: true,
     webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true, devTools: !app.isPackaged }
   });
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -133,20 +171,38 @@ function openWindow() {
     event.preventDefault();
   });
   window.webContents.on('will-attach-webview', event => event.preventDefault());
-  window.once('ready-to-show', () => { window.show(); window.focus(); });
+  window.webContents.on('render-process-gone', (_event, details) => {
+    log(`Window renderer stopped: ${details.reason}`);
+    if (!stopping) void dialog.showMessageBox(window, { type: 'error', title: 'App window stopped', message: 'The app window stopped responding. Close and reopen the app.', detail: `Reason: ${details.reason}` });
+  });
   window.on('close', event => { event.preventDefault(); void closeWindow(); });
-  return window.loadURL(base);
+  showWindow();
+  return showStatus('Opening your shop...', 'Starting the local database. Your login screen will appear here shortly.');
 }
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on('second-instance', () => { if (window) { if (window.isMinimized()) window.restore(); window.show(); window.focus(); } });
+  app.on('second-instance', showWindow);
   app.on('window-all-closed', () => app.quit());
   app.whenReady().then(async () => {
-    if (!await startServer()) { app.quit(); return; }
+    log(`Starting ${source ? 'source' : 'installed'} app`);
     await openWindow();
+    if (stopping) return;
+    if (!await startServer()) { await stopServer(); app.exit(0); return; }
+    if (stopping) return;
+    log('Database ready; loading app');
+    await within(window.loadURL(base), 30000, 'The login screen took too long to load. Close and reopen the app.');
+    appLoaded = true;
+    showWindow();
+    log('App window ready');
   }).catch(async error => {
-    dialog.showErrorBox("Ricky's Meat Shop - startup problem", error.message);
+    if (stopping) return;
+    log(`Startup failed: ${error.stack || error.message}`);
     await stopServer();
+    showWindow();
+    if (window && !window.isDestroyed()) {
+      await showStatus('Unable to open your shop', `${error.message} Close this window and try again. Startup details: ${path.join(data, 'desktop.log')}`).catch(() => {});
+      await dialog.showMessageBox(window, { type: 'error', title: "Ricky's Meat Shop - startup problem", message: error.message });
+    } else dialog.showErrorBox("Ricky's Meat Shop - startup problem", error.message);
     app.exit(1);
   });
 }

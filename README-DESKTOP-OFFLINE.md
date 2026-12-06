@@ -4,7 +4,7 @@ The installer includes the desktop application, Electron, Node.js runtime, depen
 
 ## Install once on another desktop
 
-1. Copy `dist/RickysMeatShop-Setup-1.2.2-x64.exe` to a USB drive and then to the other computer. Copy the installer, not just a shortcut.
+1. Copy `dist/RickysMeatShop-Setup-1.2.3-x64.exe` to a USB drive and then to the other computer. Copy the installer, not just a shortcut.
 2. Run the installer under the Windows account that will use the shop system. Follow the wizard and leave **Create a desktop shortcut** selected. This is a per-user installation; administrator access normally is not needed.
 3. Choose **Open Ricky's Meat Shop** at the end, or double-click the desktop shortcut.
 4. On first launch, choose a username and password in the setup window and confirm the password (8–256 characters). Closing setup without saving lets you finish next time. This configures the one shop account; the app itself has login only, no signup page.
@@ -16,7 +16,7 @@ The package does not contain this developer computer's password or live database
 ## Daily offline use
 
 1. Sign in to the same Windows account used during installation.
-2. Double-click **Ricky's Meat Shop**. It starts the local database and opens the app window.
+2. Double-click **Ricky's Meat Shop**. A startup window appears immediately while the local database starts, then displays the login screen.
 3. Log in and work. No terminal commands or internet connection are needed.
 4. Check **Settings → Data & backups** for **Saved to local database** after changes.
 5. Export a backup regularly. Log out and confirm when finished.
@@ -61,7 +61,7 @@ Program files normally live in `%LOCALAPPDATA%\Programs\RickysMeatShop`. Your re
 - `shop.sqlite`: inventory, sales/logs, retained workbooks and preferences.
 - `shop.sqlite-wal` and `shop.sqlite-shm`: database sidecar files when present.
 - `auth.json`: username and salted password hash.
-- `server.log`, `server-error.log`: startup diagnostics.
+- `desktop.log`, `launcher.log`, `server.log`, `server-error.log`: startup diagnostics.
 - `desktop-profile/`: desktop window preferences and local fallback storage.
 - `server-process.json`: legacy browser launcher process tracking, when present; not shop records.
 
@@ -88,7 +88,8 @@ Uninstall using Windows **Installed apps** after stopping the system. Uninstall 
 | Problem | What to check |
 | --- | --- |
 | Copied shortcut does not work elsewhere | Install the complete EXE on that computer. Shortcuts only point to installed files. |
-| App cannot start | Review `server-error.log` in the data folder. Stop any older browser version before reopening the app. |
+| App cannot start | Read the startup error shown in the app window and check `desktop.log`, `launcher.log`, and `server-error.log` in the data folder. Stop any older browser version before reopening the app. |
+| Old version runs in the background with no window | Install version 1.2.3. If the old window never appeared, end only this shop's Electron/app process in Task Manager before updating. Keep the shop data folder intact. |
 | Port is in use | Port 3210 must be available. Stop the conflicting app; this launcher does not open a different installation's database. |
 | Installer says the system is running | Log out and use the Start menu Stop entry. For an older browser version, closing only the browser is insufficient. |
 | First-run setup appears again | Setup was cancelled or you are using a different Windows account/data folder. |

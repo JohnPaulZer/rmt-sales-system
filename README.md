@@ -8,7 +8,7 @@ Read [README-DESKTOP-OFFLINE.md](README-DESKTOP-OFFLINE.md) for installation, da
 
 ## Install on another computer
 
-Copy `dist/RickysMeatShop-Setup-1.2.2-x64.exe` to the other computer and run it. Leave the desktop shortcut selected. First launch opens a window to configure the single login account, then opens the desktop app window. Subsequent launches only require the shortcut. Installation is per Windows user and requires no internet downloads on the receiving computer.
+Copy `dist/RickysMeatShop-Setup-1.2.3-x64.exe` to the other computer and run it. Leave the desktop shortcut selected. First launch opens a window to configure the single login account, then opens the desktop app window. Subsequent launches only require the shortcut. Installation is per Windows user and requires no internet downloads on the receiving computer.
 
 The installer contains no private shop records or credentials. To transfer existing MongoDB records, export a backup from the old system and use **Import Excel Files → Replace Current Inventory → Import All Sheets** on the new empty installation. Set the login and global preferences separately. Full instructions are in the desktop guide.
 
@@ -40,7 +40,7 @@ On the original workspace, `npm run build:desktop` uses `.local/build-tools/inno
 
 The builder verifies the Node archive against official SHA-256 checksums, builds local CSS, stages an explicit allowlist of app files, installs production dependencies, includes licenses and compiles the installer. It never packages `.local`, real credentials or shop databases. Staging is kept under `.local` for inspection; `build-info.json` records the runtime version/checksum.
 
-Outputs are `dist/RickysMeatShop-Setup-1.2.2-x64.exe` and its `.sha256` checksum file. `dist/` is ignored by Git. The installer is unsigned; code-sign distribution releases where a trusted publisher is required.
+Outputs are `dist/RickysMeatShop-Setup-1.2.3-x64.exe` and its `.sha256` checksum file. `dist/` is ignored by Git. The installer is unsigned; code-sign distribution releases where a trusted publisher is required.
 
 Run `npm run test:desktop` after building to check the packaged Electron app using temporary credentials and a temporary SQLite database. This covers login, stock/sales, Excel import/export, window reuse, close guards and persistence after restart. `npm run test:offline` covers the underlying offline API and workbook restore workflow. These tests do not use shop records.
 

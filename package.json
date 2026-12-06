@@ -1,6 +1,6 @@
 {
   "name": "sale",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "description": "Ricky's Meat Shop desktop inventory and sales",
   "main": "desktop/main.cjs",
   "directories": {
@@ -12,6 +12,7 @@
     "build:desktop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-desktop.ps1",
     "test:offline": "node tests/offline.cjs",
     "test:desktop": "node tests/desktop.cjs",
+    "test:desktop-startup": "node tests/desktop-startup.cjs",
     "start:desktop": "electron . --source",
     "test:loading": "node tests/loading.cjs",
     "start": "node server.js",
