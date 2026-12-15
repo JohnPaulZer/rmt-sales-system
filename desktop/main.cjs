@@ -1,10 +1,11 @@
 'use strict';
-const { app, BrowserWindow, dialog, Menu, session } = require('electron');
+const { app, BrowserWindow, dialog, Menu, session, ipcMain, net } = require('electron');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const runScript = require('./run-script.cjs');
+const { createUpdater } = require('./updater.cjs');
 const root = app.isPackaged ? path.dirname(process.execPath) : path.resolve(__dirname, '..');
 // The developer's shortcut continues using the original MongoDB account and records.
 const source = !app.isPackaged && process.argv.includes('--source');
@@ -16,6 +17,16 @@ fs.mkdirSync(data, { recursive: true });
 app.setPath('userData', path.join(data, 'desktop-profile'));
 app.setAppUserModelId('RickysMeatShop.Desktop');
 let window, server, stopping = false, closing = false, downloads = 0, appLoaded = false;
+let updateTimer, applyingUpdate = false;
+const updater = createUpdater({
+  version: app.getVersion(), directory: path.join(data, 'updates'),
+  supported: app.isPackaged && process.platform === 'win32' && process.arch === 'x64',
+  isOnline: () => net.isOnline(),
+  fetchImpl: (...args) => fetch(...args),
+  onChange: state => {
+    if (window && !window.isDestroyed() && !window.webContents.isDestroyed()) window.webContents.send('updates:status', state);
+  }
+});
 const startup = new AbortController();
 const log = message => {
   try { fs.appendFileSync(path.join(data, 'desktop.log'), `${new Date().toISOString()} ${message}\n`); }
@@ -89,7 +100,22 @@ async function stopServer() {
     else server.kill();
   });
 }
-async function closeWindow() {
+async function launchUpdate(installer) {
+  const directory = path.dirname(installer.file);
+  const helper = path.join(directory, 'install-update.ps1');
+  const requestFile = path.join(directory, 'install-request.json');
+  fs.copyFileSync(path.join(root, 'desktop', 'install-update.ps1'), helper);
+  fs.writeFileSync(requestFile, JSON.stringify({ pid: process.pid, installer: installer.file, sha256: installer.hash,
+    installDir: root, log: path.join(data, 'updates', 'install.log') }));
+  const powershell = path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  await new Promise((resolve, reject) => {
+    const helperProcess = spawn(powershell, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', helper, '-RequestFile', requestFile],
+      { detached: true, windowsHide: true, stdio: 'ignore', cwd: directory });
+    helperProcess.once('error', reject);
+    helperProcess.once('spawn', () => { helperProcess.unref(); resolve(); });
+  });
+}
+async function closeWindow(installer = null) {
   if (closing) return;
   closing = true;
   try {
@@ -107,17 +133,51 @@ async function closeWindow() {
     })()`);
     const cartOpen = await window.webContents.executeJavaScript("typeof cart !== 'undefined' && cart.length > 0");
     if (cartOpen) {
+      if (installer) throw new Error('Finish or clear the current sale before installing the update.');
       const answer = await dialog.showMessageBox(window, { type: 'question', buttons: ['Keep working', 'Discard cart and close'], defaultId: 0, cancelId: 0, title: 'Unfinished sale', message: 'The current cart has not been completed. Close without completing this sale?' });
       if (answer.response !== 1) return;
     }
+    if (installer) await launchUpdate(installer);
     await window.webContents.executeJavaScript("fetch('/api/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {})");
     await stopServer();
     window.destroy();
     app.quit();
   } catch (error) {
+    if (installer) { updater.reportError(error); return; }
     const answer = await dialog.showMessageBox(window, { type: 'warning', title: 'Changes may not be saved', message: error.message, detail: 'Keep working to save your changes or export a backup. Closing now may lose unsaved changes.', buttons: ['Keep working', 'Close without saving'], defaultId: 0, cancelId: 0 });
     if (answer.response === 1) { await stopServer(); window.destroy(); app.quit(); }
   } finally { closing = false; }
+}
+function registerUpdates() {
+  const handle = (channel, action) => ipcMain.handle(channel, (event) => {
+    const frame = event.senderFrame;
+    if (!window || event.sender !== window.webContents || !frame || frame !== event.sender.mainFrame) throw new Error('Update request denied.');
+    const url = new URL(frame.url);
+    if (url.origin !== base || !['/', '/sales.html'].includes(url.pathname)) throw new Error('Update request denied.');
+    return action();
+  });
+  handle('updates:status', () => updater.snapshot());
+  handle('updates:check', () => updater.check({ force: true }));
+  handle('updates:download', () => updater.download());
+  handle('updates:install', async () => {
+    if (applyingUpdate || closing || !appLoaded) return updater.snapshot();
+    applyingUpdate = true;
+    try {
+      const answer = await dialog.showMessageBox(window, { type: 'question', title: 'Install app update',
+        message: 'Restart and install the new version?', detail: 'Your saved inventory, sales and login details will be kept. The app will reopen when installation finishes.',
+        buttons: ['Keep working', 'Restart and install'], defaultId: 0, cancelId: 0 });
+      if (answer.response !== 1) return updater.snapshot();
+      // Prevent new writes while validating the update and flushing existing writes.
+      await window.webContents.executeJavaScript("document.getElementById('salesSystem').inert = true");
+      const installer = await updater.installer();
+      await closeWindow(installer);
+    } catch (error) { updater.reportError(error); }
+    finally {
+      applyingUpdate = false;
+      if (window && !window.isDestroyed()) await window.webContents.executeJavaScript("document.getElementById('salesSystem').inert = document.getElementById('salesSystem').hidden").catch(() => {});
+    }
+    return updater.snapshot();
+  });
 }
 function showWindow() {
   if (!window || window.isDestroyed()) return;
@@ -138,7 +198,7 @@ function openWindow() {
   const localSession = session.defaultSession;
   localSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
   localSession.setPermissionCheckHandler(() => false);
-  // No remote pages, file URLs, popups, or privileged renderer APIs.
+  // No remote pages, file URLs or popups. Only the narrow updater bridge is exposed.
   localSession.webRequest.onBeforeRequest((details, callback) => {
     const url = details.url;
     callback({ cancel: !(url.startsWith(base + '/') || url.startsWith('blob:' + base + '/') || url.startsWith('data:')) });
@@ -158,7 +218,7 @@ function openWindow() {
   window = new BrowserWindow({
     title: "Ricky's Meat Shop", width: 1440, height: 940, minWidth: 1000, minHeight: 680,
     icon: path.join(root, 'assets', 'icon.ico'), backgroundColor: '#fafaf9', show: true,
-    webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true, devTools: !app.isPackaged }
+    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true, devTools: !app.isPackaged }
   });
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', (event, url) => {
@@ -175,7 +235,7 @@ function openWindow() {
     log(`Window renderer stopped: ${details.reason}`);
     if (!stopping) void dialog.showMessageBox(window, { type: 'error', title: 'App window stopped', message: 'The app window stopped responding. Close and reopen the app.', detail: `Reason: ${details.reason}` });
   });
-  window.on('close', event => { event.preventDefault(); void closeWindow(); });
+  window.on('close', event => { event.preventDefault(); if (!applyingUpdate) void closeWindow(); });
   showWindow();
   return showStatus('Opening your shop...', 'Starting the local database. Your login screen will appear here shortly.');
 }
@@ -183,7 +243,9 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', showWindow);
   app.on('window-all-closed', () => app.quit());
+  app.on('before-quit', () => { clearInterval(updateTimer); updater.cancel(); });
   app.whenReady().then(async () => {
+    registerUpdates();
     log(`Starting ${source ? 'source' : 'installed'} app`);
     await openWindow();
     if (stopping) return;
@@ -194,6 +256,9 @@ else {
     appLoaded = true;
     showWindow();
     log('App window ready');
+    void updater.check();
+    updateTimer = setInterval(() => { void updater.check(); }, 60000);
+    updateTimer.unref();
   }).catch(async error => {
     if (stopping) return;
     log(`Startup failed: ${error.stack || error.message}`);

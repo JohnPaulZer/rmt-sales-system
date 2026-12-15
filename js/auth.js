@@ -65,6 +65,7 @@
     }
     screen.hidden = true;
     system.inert = false;
+    void AppUpdates.start();
     password.value = '';
     document.querySelector('[data-tab="inventory"]').focus({ preventScroll: true });
     if (animate) Walkthrough.offer();

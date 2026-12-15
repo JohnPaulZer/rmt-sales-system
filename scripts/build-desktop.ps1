@@ -38,6 +38,7 @@ $shellApp = Join-Path $stage 'resources\app'
 New-Item -ItemType Directory -Path $shellApp -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $root 'desktop\main.cjs') -Destination (Join-Path $shellApp 'main.cjs')
 Copy-Item -LiteralPath (Join-Path $root 'desktop\run-script.cjs') -Destination (Join-Path $shellApp 'run-script.cjs')
+foreach ($file in @('updater.cjs', 'preload.cjs')) { Copy-Item -LiteralPath (Join-Path $root "desktop\$file") -Destination (Join-Path $shellApp $file) }
 $version = (Get-Content 'package.json' -Raw | ConvertFrom-Json).version
 $shellManifest = @{ name = 'rickys-meat-shop'; productName = "Ricky's Meat Shop"; version = $version; main = 'main.cjs' } | ConvertTo-Json
 [IO.File]::WriteAllText((Join-Path $shellApp 'package.json'), $shellManifest)
