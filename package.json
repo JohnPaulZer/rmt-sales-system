@@ -1,6 +1,6 @@
 {
   "name": "sale",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "Ricky's Meat Shop desktop inventory and sales",
   "main": "desktop/main.cjs",
   "directories": {
@@ -19,6 +19,7 @@
     "test:updates": "node --test tests/updates.test.cjs",
     "test:updates-ui": "node tests/updates-ui.cjs",
     "test:update-helper": "node tests/update-helper.cjs",
+    "test:update-restart": "node tests/update-restart.cjs",
     "start:desktop": "electron . --source",
     "test:loading": "node tests/loading.cjs",
     "start": "node server.js",

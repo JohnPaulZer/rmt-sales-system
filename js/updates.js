@@ -7,7 +7,7 @@ const AppUpdates = (() => {
     state = next;
     byId('settingsAppVersion').textContent = next.currentVersion ? `v${next.currentVersion}` : 'Unavailable';
     const offline = !navigator.onLine;
-    const busy = actionPending || ['checking', 'downloading'].includes(next.status);
+    const busy = actionPending || ['checking', 'downloading', 'installing'].includes(next.status);
     byId('settingsCheckUpdates').disabled = !next.supported || busy || offline;
     byId('settingsDownloadUpdate').hidden = !next.supported || next.status !== 'available';
     byId('settingsDownloadUpdate').disabled = busy || offline;

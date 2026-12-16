@@ -103,17 +103,24 @@ async function stopServer() {
 async function launchUpdate(installer) {
   const directory = path.dirname(installer.file);
   const helper = path.join(directory, 'install-update.ps1');
-  const requestFile = path.join(directory, 'install-request.json');
+  const requestFile = path.join(directory, `install-${crypto.randomUUID()}.json`);
   fs.copyFileSync(path.join(root, 'desktop', 'install-update.ps1'), helper);
   fs.writeFileSync(requestFile, JSON.stringify({ pid: process.pid, installer: installer.file, sha256: installer.hash,
     installDir: root, log: path.join(data, 'updates', 'install.log') }));
-  const powershell = path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-  await new Promise((resolve, reject) => {
-    const helperProcess = spawn(powershell, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', helper, '-RequestFile', requestFile],
-      { detached: true, windowsHide: true, stdio: 'ignore', cwd: directory });
-    helperProcess.once('error', reject);
-    helperProcess.once('spawn', () => { helperProcess.unref(); resolve(); });
-  });
+  // Detached PowerShell can exit without executing -File. A direct child
+  // also dies with Electron. Let PowerShell start an independent worker,
+  // then authorize only the worker that confirmed it can wait for our exit.
+  try {
+    await runScript(directory, data, 'install-update.ps1', { args: ['-RequestFile', requestFile, '-Launch'], timeout: 35000 });
+    fs.renameSync(requestFile + '.ready', requestFile + '.install');
+    log('Update helper ready. Closing for installation.');
+  } catch (error) {
+    log(`Update helper startup failed: ${error.message}`);
+    throw new Error(`Could not start the update. Your shop is still open. Try again or run the downloaded installer manually after closing the app: ${installer.file}`);
+  }
+}
+function showInstallProgress(message) {
+  window.webContents.send('updates:status', { ...updater.snapshot(), status: 'installing', message });
 }
 async function closeWindow(installer = null) {
   if (closing) return;
@@ -137,7 +144,10 @@ async function closeWindow(installer = null) {
       const answer = await dialog.showMessageBox(window, { type: 'question', buttons: ['Keep working', 'Discard cart and close'], defaultId: 0, cancelId: 0, title: 'Unfinished sale', message: 'The current cart has not been completed. Close without completing this sale?' });
       if (answer.response !== 1) return;
     }
-    if (installer) await launchUpdate(installer);
+    if (installer) {
+      showInstallProgress('Starting the Windows installer. The shop will close and reopen automatically.');
+      await launchUpdate(installer);
+    }
     await window.webContents.executeJavaScript("fetch('/api/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {})");
     await stopServer();
     window.destroy();
@@ -168,6 +178,7 @@ function registerUpdates() {
         buttons: ['Keep working', 'Restart and install'], defaultId: 0, cancelId: 0 });
       if (answer.response !== 1) return updater.snapshot();
       // Prevent new writes while validating the update and flushing existing writes.
+      showInstallProgress('Verifying the download and saving your changes…');
       await window.webContents.executeJavaScript("document.getElementById('salesSystem').inert = true");
       const installer = await updater.installer();
       await closeWindow(installer);

@@ -8,7 +8,7 @@ Read [README-DESKTOP-OFFLINE.md](README-DESKTOP-OFFLINE.md) for installation, da
 
 ## Install on another computer
 
-Copy `dist/RickysMeatShop-Setup-2.2.0-x64.exe` to the other computer and run it. Leave the desktop shortcut selected. First launch opens a window to configure the single login account, then opens the desktop app window. Subsequent launches only require the shortcut. Installation is per Windows user and requires no internet downloads on the receiving computer.
+Copy `dist/RickysMeatShop-Setup-2.2.1-x64.exe` to the other computer and run it. Leave the desktop shortcut selected. First launch opens a window to configure the single login account, then opens the desktop app window. Subsequent launches only require the shortcut. Installation is per Windows user and requires no internet downloads on the receiving computer.
 
 The installer contains no private shop records or credentials. To transfer existing MongoDB records, export a backup from the old system and use **Import Excel Files → Replace Current Inventory → Import All Sheets** on the new empty installation. Set the login and global preferences separately. Full instructions are in the desktop guide.
 
@@ -50,7 +50,7 @@ On the original workspace, `npm run build:desktop` uses `.local/build-tools/inno
 
 The builder verifies the Node archive against official SHA-256 checksums, builds local CSS, stages an explicit allowlist of app files, installs production dependencies, includes licenses and compiles the installer. It never packages `.local`, real credentials or shop databases. Staging is kept under `.local` for inspection; `build-info.json` records the runtime version/checksum.
 
-Outputs are `dist/RickysMeatShop-Setup-2.2.0-x64.exe` and its `.sha256` checksum file. `dist/` is ignored by Git. The installer is unsigned. Sign distribution releases where a trusted publisher is required.
+Outputs are `dist/RickysMeatShop-Setup-2.2.1-x64.exe` and its `.sha256` checksum file. `dist/` is ignored by Git. The installer is unsigned. Sign distribution releases where a trusted publisher is required.
 
 ### Publish desktop updates
 
@@ -60,7 +60,9 @@ For each release, increment `package.json` and the root versions in `package-loc
 
 The updater compares numeric versions, restricts downloads to this repository and GitHub asset hosts, verifies size and SHA-256 before installation, and removes failed partial downloads. It keeps the renderer sandboxed using a limited [preload bridge](https://www.electronjs.org/docs/latest/api/context-bridge). Downloads require internet access; installation rechecks the latest release and the downloaded file. GitHub outages and rate limits leave the installed version usable. Restart waits for pending saves, refuses an unfinished sale or failed save, stops the owned database, then runs the existing installer in the same program folder using Inno Setup's [silent installation options](https://jrsoftware.org/ishelp/topic_setupcmdline.htm). The helper reopens the app after success and reports installation failures. Records and login details remain in the separate data folder. Update downloads and the installer log are under `data/updates`.
 
-Install version 1.3.0 manually once on computers running older versions to enable this updater. Future updates then arrive through Settings. `npm run test:updates` covers release selection, offline/retry behavior, integrity checks and network failures. After building, `npm run test:updates-ui` tests the packaged bridge, Settings/notification UI, offline behavior, cart/save guards and browser fallback using isolated data and mocked releases; it does not run a real update installer. `npm run test:update-helper` tests the native installer handoff and relaunch using temporary test executables without changing Windows installation registrations.
+If an older version closes without installing an update, run the v2.2.1 installer manually once over the existing installation. Version 2.2.1 waits for a separate Windows update worker to signal readiness before closing. The worker waits for the shop to exit, verifies the installer again, runs Setup and reopens the app. If the worker fails to start, Settings displays a retry message and the shop stays open.
+
+`npm run test:updates` checks release selection, offline retries, integrity and network failures. After building, `npm run test:updates-ui` checks the packaged bridge, Settings, notifications, cart and save guards and browser fallback. `npm run test:update-helper` checks the Windows helper with temporary executables. `npm run test:update-restart` tests a failed startup followed by a successful retry from Settings, installation and a visible relaunch. It uses a temporary copy of the packaged app and an isolated Inno Setup fixture that changes only that copy's version files and creates no shortcuts or uninstall registration.
 
 Run `npm run test:desktop` after building to check the packaged Electron app using temporary credentials and a temporary SQLite database. This covers login, stock/sales, Excel import/export, window reuse, close guards and persistence after restart. `npm run test:offline` covers the underlying offline API and workbook restore workflow. These tests do not use shop records.
 

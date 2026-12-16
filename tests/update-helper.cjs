@@ -45,8 +45,12 @@ public static class UpdateFixture {
       path.resolve(__dirname, '../desktop/install-update.ps1'), '-RequestFile', requestFile], { windowsHide: true, stdio: 'pipe' });
     let output = ''; helper.stderr.on('data', chunk => { output += chunk; });
     const complete = once(helper, 'exit');
-    await new Promise(resolve => setTimeout(resolve, 2000));
+    for (let i = 0; i < 150 && !fs.existsSync(requestFile + '.ready') && helper.exitCode === null; i++) {
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    assert.ok(fs.existsSync(requestFile + '.ready'), 'The helper must be ready before we close the app. ' + output);
     assert.equal(fs.existsSync(path.join(installDir, 'installed.txt')), false, 'Installation waits for the app to exit');
+    fs.renameSync(requestFile + '.ready', requestFile + '.install');
     parent.kill(); await once(parent, 'exit'); parent = null;
     const timeout = setTimeout(() => helper.kill(), 15000);
     const [code] = await complete; clearTimeout(timeout);
@@ -59,6 +63,7 @@ public static class UpdateFixture {
     assert.ok(args.includes('/DIR=' + installDir), 'Install paths with spaces remain one argument');
     assert.equal(fs.existsSync(installer), false);
     assert.equal(fs.existsSync(requestFile), false);
+    assert.equal(fs.existsSync(requestFile + '.install'), false);
     console.log('PASS: update helper waits for app exit, verifies the installer, passes a path containing spaces, and reopens the app. Test executables only; no installation registry changes.');
   } finally {
     if (parent && parent.exitCode === null) parent.kill();

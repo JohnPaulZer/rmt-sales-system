@@ -4,7 +4,7 @@ The installer includes the desktop application, Electron, Node.js runtime, depen
 
 ## Install once on another desktop
 
-1. Copy the installer `dist/RickysMeatShop-Setup-2.2.0-x64.exe` to a USB drive and then to the other computer.
+1. Copy the installer `dist/RickysMeatShop-Setup-2.2.1-x64.exe` to a USB drive and then to the other computer.
 2. Run the installer under the Windows account that will use the shop system. Follow the wizard and leave **Create a desktop shortcut** selected. This is a per-user installation; administrator access normally is not needed.
 3. Choose **Open Ricky's Meat Shop** at the end, or double-click the desktop shortcut.
 4. On first launch, choose a username and password in the setup window and confirm the password (8–256 characters). Closing setup without saving lets you finish next time. This configures the one shop account; the app itself has login only, no signup page.
@@ -92,6 +92,8 @@ Keep backups containing login details private. The database is local but this ap
 **Settings → App version & updates** shows your current version. While the installed desktop app is open and connected to the internet, it checks GitHub for a new release automatically. You can also select **Check for updates**. A notification appears when a new version is available; select **View update**, then **Download update**. Keep the internet connection on until the update finishes.
 
 When the download is ready, finish or clear the current sale, then select **Restart and install** and confirm. The app saves pending changes, closes, installs the verified update and reopens. Failed saves or an unfinished cart prevent installation. Your inventory, sales, login and preferences are preserved. You can choose **Later** on the notification and keep working. Without internet, update actions are unavailable and the shop continues to work offline; checks resume when connected. A GitHub/network error can be retried without reinstalling the app.
+
+**If an older version closes and never reopens**, run `RickysMeatShop-Setup-2.2.1-x64.exe` manually once with the app closed. Use the same Windows account and installation folder. Leave the existing app and its data in place. Check **Settings** for v2.2.1 after reopening. Future updates can run from Settings. If the installer fails, the update logs are in `%LOCALAPPDATA%\RickysMeatShop\data\updates`.
 
 Computers running versions before 1.3.0 need the new installer copied and installed manually once to enable these notifications. Browser/source sessions show their version but updates are installed through the packaged Windows desktop app.
 
