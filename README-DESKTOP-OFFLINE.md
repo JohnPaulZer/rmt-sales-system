@@ -4,7 +4,7 @@ The installer includes the desktop application, Electron, Node.js runtime, depen
 
 ## Install once on another desktop
 
-1. Copy `dist/RickysMeatShop-Setup-1.3.0-x64.exe` to a USB drive and then to the other computer. Copy the installer, not just a shortcut.
+1. Copy the installer `dist/RickysMeatShop-Setup-2.2.0-x64.exe` to a USB drive and then to the other computer.
 2. Run the installer under the Windows account that will use the shop system. Follow the wizard and leave **Create a desktop shortcut** selected. This is a per-user installation; administrator access normally is not needed.
 3. Choose **Open Ricky's Meat Shop** at the end, or double-click the desktop shortcut.
 4. On first launch, choose a username and password in the setup window and confirm the password (8–256 characters). Closing setup without saving lets you finish next time. This configures the one shop account; the app itself has login only, no signup page.
@@ -29,10 +29,20 @@ Startup at Windows sign-in is optional: press **Windows + R**, enter `shell:star
 
 ## Using the system
 
+Use the **Business** selector in the header to choose **Ricky's Meatshop** or **Ricky Meatshop Trading**. The first option keeps all your existing records. Trading starts empty, ready for its own stock. The selected business name appears in the header, receipts, and Excel exports.
+
+Inventory, sales, stock logs, totals, and saved original workbooks are separate. When switching, finish or clear the current sale, then confirm the switch. Pending saves finish first; a failed save keeps you in the current business. Unfinished form entries and an Excel preview are cleared when switching. Reopening the desktop app starts with Ricky's Meatshop; reloading a page keeps its selected business.
+
+Export a backup for **each business**. Filenames begin with `RICKYS_MEATSHOP_` or `RICKY_MEATSHOP_TRADING_`. Restore an app backup in the same business it came from. Older app backups belong to Ricky's Meatshop. For ordinary Excel stock files, select the intended business before importing. A full copy of the desktop data folder backs up both businesses together.
+
+Both options use the same login, appearance, app version, and default low-stock preference. Changing these settings applies to both. Both businesses work offline.
+
 | Section | What to do |
 | --- | --- |
 | Inventory & Stocks | Review stock, prices and alerts. Add a new product or select an existing product and enter only newly received boxes/kg. Row actions add, deduct, edit or delete that product. |
 | Compute Sales | Click a product's **Add weight**, enter kilograms, review the price, and click **Add to Sale**. Repeat as needed. Review the cart, discount and extra charge, then **Complete Sale** to deduct stock and record the transaction. |
+| Daily Sales (Ricky's Meatshop only) | Select a calendar date or enter a date to see that day's transactions, net sales and weight sold in Philippine time. The numbers below dates count completed sales. Use the arrows to change months and **Today** to return to the current day. |
+| Sales by item | In **Daily Sales**, select a product to see the receipts behind its weight and sales total. Net sales include a proportional share of each receipt's discounts and extra charges. Sales without complete item details count toward the day’s total and are shown separately. |
 | Sales & Stock Logs | Review/filter activity. Check the selected record and confirmation carefully before using Undo. |
 | Import Excel Files | Load a workbook, inspect sheets/mappings, select the correct mode, then import. Saved original workbooks can be downloaded again. |
 | Settings | Manage login details, default low-stock alert, appearance, save status, backups and the walkthrough. |

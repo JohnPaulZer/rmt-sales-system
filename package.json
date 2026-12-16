@@ -1,6 +1,6 @@
 {
   "name": "sale",
-  "version": "1.3.0",
+  "version": "2.2.0",
   "description": "Ricky's Meat Shop desktop inventory and sales",
   "main": "desktop/main.cjs",
   "directories": {
@@ -11,6 +11,9 @@
     "build:css": "tailwindcss -i ./css/tailwind.input.css -o ./css/tailwind.css --minify",
     "build:desktop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-desktop.ps1",
     "test:offline": "node tests/offline.cjs",
+    "test:businesses": "node tests/businesses.cjs",
+    "test:daily-sales": "node --test tests/daily-sales.test.cjs && node tests/daily-sales-ui.cjs",
+    "test:source-launcher": "node tests/source-launcher.cjs",
     "test:desktop": "node tests/desktop.cjs",
     "test:desktop-startup": "node tests/desktop-startup.cjs",
     "test:updates": "node --test tests/updates.test.cjs",

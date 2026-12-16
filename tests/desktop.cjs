@@ -24,7 +24,14 @@ const { saveCredentials } = require('../auth');
     page = await desktop.firstWindow();
     console.log('Desktop window opened.');
     page.on('pageerror', error => errors.push(error.message));
-    await page.waitForURL(base + '/');
+    try { await page.waitForURL(base + '/'); }
+    catch (error) {
+      for (const filename of ['desktop.log', 'server-error.log']) {
+        const file = path.join(data, filename);
+        if (fs.existsSync(file)) console.error(fs.readFileSync(file, 'utf8').slice(-1500));
+      }
+      throw error;
+    }
     await page.evaluate(() => localStorage.setItem('rmt_walkthrough_v1', 'skipped'));
     await require('./dialog-helpers.cjs')(page);
     await page.reload();
@@ -104,6 +111,14 @@ const { saveCredentials } = require('../auth');
     await page.evaluate(() => LocalDatabase.flush());
     assert.equal((await state()).state.inventory[0].kgs, 18);
     await page.reload(); await page.waitForFunction(() => !document.getElementById('salesSystem').inert);
+    await page.locator('#dailySalesNav').click();
+    assert.equal(await page.locator('#dailySalesCount').textContent(), '1');
+    assert.equal(await page.locator('#dailySalesTotal').textContent(), '₱500.00');
+    assert.equal(await page.locator('#dailySalesWeight').textContent(), '2 kg');
+    const itemSummary = page.locator('#dailySalesItemList summary');
+    assert.match(await itemSummary.innerText(), /KASIM[\s\S]*2 kg[\s\S]*₱500.00/);
+    await itemSummary.click();
+    assert.match(await page.locator('#dailySalesItemList li').innerText(), /₱250\.00\/kg[\s\S]*₱500\.00/);
     await page.locator('[data-tab="import"]').click();
     await page.locator('#excelFileInput').setInputFiles(path.join(__dirname, 'fixtures/rmt.xlsx'));
     await page.locator('#importFileName').filter({ hasText: 'rmt.xlsx' }).waitFor();
@@ -139,12 +154,26 @@ const { saveCredentials } = require('../auth');
     await close();
     execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', stopScript, '-CheckOnly'], { env, windowsHide: true });
     await start();
+    await page.locator('#loginSubmit').waitFor({ state: 'visible' });
     assert.equal(await page.locator('#loginSubmit').isVisible(), true, 'Restart requires login');
     assert.equal(await page.locator('#loginUsername').inputValue(), 'desktop-owner', 'The remembered username survives a desktop restart');
     assert.equal(await page.locator('#loginPassword').inputValue(), '');
     await login();
     const restored = (await state()).state;
     assert.equal(restored.inventory.length, 20); assert.equal(restored.inventory[0].kgs, 123);
+    // Business changes navigate within the secure desktop origin and retain the session.
+    await page.locator('#businessSelector').selectOption('trading');
+    await page.locator('#confirmOkBtn').click();
+    await page.waitForURL(base + '/?business=trading');
+    await page.waitForFunction(() => !document.getElementById('salesSystem').inert);
+    assert.deepEqual(await page.evaluate(() => [inventory, logs, workbookArchives]), [[], [], []]);
+    assert.equal(await page.locator('#dailySalesNav').count(), 0);
+    await page.locator('#businessSelector').selectOption('meatshop');
+    await page.locator('#confirmOkBtn').click();
+    await page.waitForURL(base + '/?business=meatshop');
+    await page.waitForFunction(() => !document.getElementById('salesSystem').inert);
+    assert.equal(await page.evaluate(() => inventory[0].kgs), 123);
+    assert.equal(await page.locator('#dailySalesNav').isVisible(), true);
     assert.deepEqual(errors, []);
     await page.screenshot({ path: path.join(__dirname, '../.local/previews/desktop-app.png') });
     await close();

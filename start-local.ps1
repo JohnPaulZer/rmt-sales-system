@@ -26,7 +26,7 @@ function Test-AppReady {
     if (-not $page.Content.Contains("<title>Ricky's Meat Shop | Inventory &amp; Sales</title>")) { return $false }
     # This read also confirms MongoDB is available before opening the browser.
     $data = Invoke-RestMethod -Uri "$probeUrl/api/health" -TimeoutSec 6
-    return ($data.app -eq 'rmt-sales' -and $data.ready -eq $true)
+    return ($data.app -eq 'rmt-sales' -and $data.ready -eq $true -and $data.version -eq $expectedVersion -and $data.businessState -eq $true)
   } catch { return $false }
 }
 
@@ -37,6 +37,7 @@ try {
   if ($port -lt 1 -or $port -gt 65535) { throw 'PORT must be between 1 and 65535.' }
   $url = "http://localhost:$port"
   $probeUrl = "http://127.0.0.1:$port"
+  $expectedVersion = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'package.json') -Raw | ConvertFrom-Json).version
 
   if ($Background) {
     # Serialize repeated clicks so they cannot start duplicate servers.
@@ -45,9 +46,28 @@ try {
     catch [System.Threading.AbandonedMutexException] { $locked = $true }
     if (-not $locked) { throw 'Another launch is still starting. Please try again shortly.' }
     if (Test-LocalPort $port) {
-      if (-not (Test-AppReady)) { throw "Port $port is in use, but the sales app and database are not ready. Check the existing server and MongoDB." }
-      if (-not $NoBrowser) { Start-Process $url }
-      exit 0
+      if (Test-AppReady) {
+        if (-not $NoBrowser) { Start-Process $url }
+        exit 0
+      }
+      # Source windows close independently of their server. Replace an outdated
+      # server only when this exact workspace's Node process owns the local port.
+      $health = Invoke-RestMethod -Uri "$probeUrl/api/health" -TimeoutSec 6
+      if ($health.app -ne 'rmt-sales' -or ($health.version -eq $expectedVersion -and $health.businessState -eq $true)) {
+        throw "Port $port is in use, but the sales app and database are not ready. Check the existing server and MongoDB."
+      }
+      $owners = @(Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction Stop | Select-Object -ExpandProperty OwningProcess -Unique)
+      $serverPath = Join-Path $PSScriptRoot 'server.js'
+      if ($owners.Count -ne 1) { throw 'Cannot identify the old app server safely. Close the previous server and try again.' }
+      $ownedServer = Get-CimInstance Win32_Process -Filter "ProcessId = $($owners[0])"
+      $serverArgument = [regex]::Match($ownedServer.CommandLine, '"([^"\r\n]+[\\/]server\.js)"').Groups[1].Value
+      $argumentPath = if ($serverArgument) { (Get-Item -LiteralPath $serverArgument -ErrorAction SilentlyContinue).FullName } else { $null }
+      if ($ownedServer.Name -ne 'node.exe' -or $argumentPath -ne (Get-Item -LiteralPath $serverPath).FullName) {
+        throw 'Another application owns the app port. Close that application before starting this shop.'
+      }
+      Stop-Process -Id $ownedServer.ProcessId -ErrorAction Stop
+      for ($attempt = 0; $attempt -lt 30 -and (Test-LocalPort $port); $attempt++) { Start-Sleep -Milliseconds 100 }
+      if (Test-LocalPort $port) { throw 'The previous app server has not stopped. Try again shortly.' }
     }
   }
 

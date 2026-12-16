@@ -147,7 +147,7 @@ const fs = require('node:fs');
     startup = await context.newPage();
     await startup.goto(base);
     await startup.locator('#shopLoading').waitFor({ state: 'hidden' });
-    assert.match(await startup.locator('#loginError').textContent(), /Cannot connect/);
+    assert.match(await startup.locator('#loginError').textContent(), /local app server is not responding/);
     assert.equal(await startup.locator('#loginScreen').evaluate(el => el.inert), false);
     assert.equal(await startup.locator('#salesSystem').evaluate(el => el.inert && el.hidden), true);
     assert.deepEqual(errors, [], 'No browser JavaScript errors');

@@ -13,7 +13,7 @@
 // =========================================================================
 const STORAGE_KEY_INV = 'inv_sales_sys_inventory_v2';
 const STORAGE_KEY_LOGS = 'inv_sales_sys_logs_v2';
-const STORAGE_KEY_STATE = 'rmt_complete_state_v3';
+const STORAGE_KEY_STATE = BusinessContext.storageKey;
 let workbookArchives = [];
 
 let inventory = [];
@@ -133,6 +133,7 @@ function loadState() {
       inventory = state.inventory || []; logs = state.logs || []; workbookArchives = state.workbookArchives || [];
       return;
     }
+    if (BusinessContext.current.id !== 'meatshop') { inventory = []; logs = []; workbookArchives = []; return; }
     const rawInv = localStorage.getItem(STORAGE_KEY_INV);
     const rawLogs = localStorage.getItem(STORAGE_KEY_LOGS);
     if (rawInv) {
@@ -147,7 +148,7 @@ function loadState() {
       if (Array.isArray(parsedLogs)) logs = parsedLogs;
     }
   } catch (err) {
-    inventory = JSON.parse(JSON.stringify(SAMPLE_ITEMS));
+    inventory = BusinessContext.current.id === 'meatshop' ? JSON.parse(JSON.stringify(SAMPLE_ITEMS)) : [];
     logs = [];
   }
 }
@@ -172,8 +173,9 @@ function openConfirmModal(title, message, onConfirm, confirmLabel = 'Confirm') {
 // =========================================================================
 
 function switchTab(tabName) {
+  if (tabName === 'daily-sales' && BusinessContext.current.id !== 'meatshop') return;
   activeTab = tabName;
-  document.getElementById('inventorySummary').classList.toggle('hidden', tabName === 'settings');
+  document.getElementById('inventorySummary').classList.toggle('hidden', ['settings', 'daily-sales'].includes(tabName));
   document.querySelectorAll('.tab-panel').forEach((panel) => {
     panel.classList.toggle('hidden', panel.id !== `tab-${tabName}`);
   });
@@ -185,6 +187,7 @@ function switchTab(tabName) {
   });
   if (tabName === 'sales') renderPosProducts();
   if (tabName === 'logs') renderLogs();
+  if (tabName === 'daily-sales') DailySales.render(logs);
 }
 
 // =========================================================================
@@ -1050,6 +1053,7 @@ function completeSale() {
     .join('\n');
 
   const receipt = [
+    BusinessContext.current.name,
     '========================================',
     '          SALES RECEIPT SUMMARY         ',
     '========================================',
@@ -1213,6 +1217,7 @@ function refreshAllUI() {
   renderPosProducts();
   renderCart();
   renderLogs();
+  if (activeTab === 'daily-sales') DailySales.render(logs);
 }
 
 /** Bind data-action controls once, including rows created by render functions. */

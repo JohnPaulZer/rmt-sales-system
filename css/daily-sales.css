@@ -1,0 +1,61 @@
+.daily-sales-layout { display: grid; grid-template-columns: minmax(340px, 1fr) minmax(0, 2fr); gap: 20px; align-items: start; }
+.daily-sales-results { min-width: 0; }
+.daily-sales-totals { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 12px; font-variant-numeric: tabular-nums; }
+.daily-sales-totals > div { min-width: 0; overflow-wrap: anywhere; }
+.daily-sales-table td:nth-child(2) { overflow-wrap: anywhere; }
+#dailySalesNotice:empty, #dailySalesItemNotice:empty, #dailySalesItemHead[hidden] { display: none; }
+.daily-item-row {
+  display: grid; grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)); gap: 4px 12px;
+  align-items: center; padding: 12px 16px; overflow-wrap: anywhere;
+  text-align: right; font-variant-numeric: tabular-nums;
+}
+.has-adjustments .daily-item-row { grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); }
+#dailySalesItems:not(.has-adjustments) .daily-item-gross { display: none; }
+.daily-item-row > :first-child { text-align: left; }
+.daily-item-name { position: relative; padding-left: 20px; }
+.daily-item-name::before {
+  content: ''; position: absolute; left: 2px; top: calc(50% - 4px); width: 7px; height: 7px;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg);
+}
+details[open] .daily-item-name::before { transform: rotate(45deg); }
+summary.daily-item-row:hover { background: #f43f5e0d; }
+summary.daily-item-row:focus-visible { outline: 2px solid #f59e0b; outline-offset: -2px; }
+li.daily-item-row { padding-block: 8px; }
+.daily-item-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.daily-sales-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.daily-sales-day { min-height: 54px; padding: 4px 1px; border: 1px solid #e7e5e4; border-radius: 10px; background: #fff; color: #292524; font-size: 14px; font-weight: 600; cursor: pointer; }
+.daily-sales-day:hover { background: #fff1f2; }
+.daily-sales-day-count { display: block; width: fit-content; min-width: 18px; margin: 2px auto 0; padding: 0 4px; font-size: 11px; line-height: 16px; border-radius: 8px; }
+.daily-sales-day-count:not(:empty) { color: #9f1239; background: #ffe4e6; }
+.daily-sales-day-count:empty { height: 16px; }
+.daily-sales-day.is-today { border-color: #be123c; }
+.daily-sales-day.is-selected { background: #be123c; color: #fff; border-color: #be123c; }
+.daily-sales-day:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
+[data-theme="dark"] .daily-sales-day { background: #211d19; color: #f1e9df; border-color: #4a3d32; }
+[data-theme="dark"] .daily-sales-day:hover { background: #4a2630; }
+[data-theme="dark"] .daily-sales-day.is-today { border-color: #fb7185; }
+[data-theme="dark"] .daily-sales-day.is-selected { background: #be123c; color: #fff; }
+@media (max-width: 900px) {
+  .daily-sales-layout { grid-template-columns: minmax(0, 1fr); }
+  .daily-sales-day { min-height: 44px; padding: 2px 0; }
+}
+@media (max-width: 639px) {
+  #dailySalesItemHead { display: none; }
+  .daily-item-row, .has-adjustments .daily-item-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .daily-item-weight { grid-column: 1; grid-row: 2; text-align: left; font-size: 12px; }
+  summary .daily-item-weight { padding-left: 20px; }
+  .daily-item-net { grid-column: 2; grid-row: 1; }
+  .daily-item-gross { font-size: 12px; }
+  .daily-item-label { position: static; width: auto; height: auto; clip-path: none; }
+  .daily-sales-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .daily-sales-totals > :first-child { grid-column: 1 / -1; }
+  .daily-sales-totals > div { padding: 12px; }
+  .daily-sales-table, .daily-sales-table caption, .daily-sales-table tbody { display: block; }
+  .daily-sales-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .daily-sales-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 12px 16px; gap: 4px 8px; }
+  .daily-sales-table td { padding: 0; }
+  .daily-sales-table td:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+  .daily-sales-table td:nth-child(3) { grid-row: 3; text-align: left; }
+  .daily-sales-table td:nth-child(4) { grid-column: 2; grid-row: 1; }
+  .daily-sales-table td[colspan] { grid-column: 1 / -1; padding: 16px 0; }
+}

@@ -196,7 +196,7 @@ const RmtExcel = (() => {
     return state;
   }
 
-  function buildWorkbook(items, logs, archives, stamp) {
+  function buildWorkbook(items, logs, archives, stamp, business) {
     const wb = XLSX.utils.book_new();
     const invHeaders = Object.keys(inventoryRows([{ name: '', basis: 'kgs' }])[0]);
     const inv = XLSX.utils.json_to_sheet(inventoryRows(items), { header: invHeaders });
@@ -204,7 +204,7 @@ const RmtExcel = (() => {
     inv['!autofilter'] = { ref: inv['!ref'] };
     XLSX.utils.book_append_sheet(wb, inv, 'Current Inventory');
     const report = [
-      [`RMT - REMAINING STOCK AS OF ${stamp}`],
+      [`${business?.name || 'RMT'} - REMAINING STOCK AS OF ${stamp}`],
       ['ITEMS', 'PREVIOUS REMAINING', 'ADD KILO', 'LESS KILO', 'TOTAL REMAINING', 'PRICE', 'AMOUNT', 'BOXES', 'CATEGORY'],
       ...items.map(item => {
         const opening = item.source ? item.source.openingKgs : item.kgs;
@@ -241,7 +241,13 @@ const RmtExcel = (() => {
       });
     });
     if (index.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(index), 'Source Index');
-    const json = JSON.stringify({ version: 1, inventory: items, logs, archives });
+    if (business) {
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+        ['Business', business.name], ['Business ID', business.id], ['Export date', stamp],
+        ['Contents', 'Inventory, sales, stock logs and original workbooks for this business only.']
+      ]), 'Business');
+    }
+    const json = JSON.stringify({ version: 1, inventory: items, logs, archives, ...(business ? { business: { id: business.id, name: business.name } } : {}) });
     const chunks = [['RMT_BACKUP_V1']];
     for (let i = 0; i < json.length; i += 30000) chunks.push([json.slice(i, i + 30000)]);
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(chunks), '_RMT App State');

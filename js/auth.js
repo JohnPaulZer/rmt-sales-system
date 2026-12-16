@@ -122,10 +122,12 @@
       const session = await request('/api/auth/session');
       window.ShopLoading?.progress(35);
       if (session.authenticated) { await openSystem(); return; }
-    } catch {
+    } catch (err) {
       connectionFailed = true;
-      error.textContent = 'Cannot connect to the shop. Start the app using the desktop shortcut, then try again.';
-      AppDialog.notify(error.textContent, 'error', 'Connection problem');
+      error.textContent = err instanceof TypeError || ['TimeoutError', 'AbortError'].includes(err.name)
+        ? 'The local app server is not responding. Close and reopen the app, then try again.'
+        : err.message || 'The shop could not open. Close and reopen the app, then try again.';
+      AppDialog.notify(error.textContent, 'error', 'Unable to open the shop');
     }
     screen.hidden = false;
     screen.inert = true;

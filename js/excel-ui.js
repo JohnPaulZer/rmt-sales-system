@@ -83,6 +83,9 @@ function performWorkbookImport(allSheets) {
   if (!loadedWorkbook || !loadedFile) return;
   try {
     const state = RmtExcel.backup(loadedWorkbook);
+    if (state && (state.business?.id || 'meatshop') !== BusinessContext.current.id) {
+      throw new Error('This backup belongs to a different business. Switch to that business before restoring it. Older backups belong to Ricky\'s Meatshop.');
+    }
     const existingArchive = workbookArchives.find(a => a.data === loadedFile.data);
     const archive = existingArchive || loadedFile;
     const selected = document.getElementById('sheetSelector').value;
@@ -104,7 +107,7 @@ function performWorkbookImport(allSheets) {
       }
     }
     let incoming = sheets.flatMap(name => RmtExcel.parseInventory(loadedWorkbook, name, overrides, archive.id));
-    if (!incoming.length) throw new Error('No product rows found. Select an inventory sheet.');
+    if (!incoming.length && !(state && allSheets && mode === 'replace')) throw new Error('No product rows found. Select an inventory sheet.');
     if (state) {
       incoming = incoming.map(item => {
         const saved = state.inventory.find(old => old.id === item.id);
@@ -135,7 +138,7 @@ function performWorkbookImport(allSheets) {
       switchTab('inventory');
       showToast(added ? `Added new stock for ${added.changes.length} product(s). Previously imported deliveries were skipped.` : `Updated stock balances. ${nextInventory.length} products, with no duplicate names.`, 'success');
     };
-    if (replace) openConfirmModal('Replace inventory', `Replace current inventory with ${RmtExcel.consolidateInventory(incoming).length} products? Saved source workbooks and sales logs will be kept.`, commit);
+    if (replace) openConfirmModal('Replace inventory', `Replace ${BusinessContext.current.name} inventory with ${RmtExcel.consolidateInventory(incoming).length} products? Saved source workbooks and sales logs will be kept.`, commit);
     else commit();
   } catch (err) { showToast(`Import stopped: ${err.message}`, 'error'); }
 }
@@ -169,8 +172,8 @@ function downloadOriginalWorkbook() {
 function exportToExcel() {
   try {
     const stamp = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-    const wb = RmtExcel.buildWorkbook(inventory, logs, workbookArchives, stamp);
-    XLSX.writeFile(wb, `UPDATED_INVENTORY_SALES_${stamp}.xlsx`, { compression: true });
-    showToast('Exported RMT stock report, inventory, logs, and saved workbook data.', 'success');
+    const wb = RmtExcel.buildWorkbook(inventory, logs, workbookArchives, stamp, BusinessContext.current);
+    XLSX.writeFile(wb, `${BusinessContext.current.filePrefix}_INVENTORY_SALES_${stamp}.xlsx`, { compression: true });
+    showToast(`Exported ${BusinessContext.current.name} inventory, sales, logs, and saved workbooks.`, 'success');
   } catch (err) { showToast(`Export failed: ${err.message}`, 'error'); }
 }

@@ -6,6 +6,8 @@ const { installAuth } = require('./auth');
 const app = express();
 const port = Number(process.env.PORT || 3000);
 const client = createStorage();
+const businesses = require('./js/businesses');
+const version = require('./package.json').version;
 app.use((req, res, next) => {
   const allowed = new Set([`localhost:${port}`, `127.0.0.1:${port}`]);
   if (!allowed.has(req.headers.host)) return res.sendStatus(403);
@@ -19,28 +21,36 @@ app.get('/api/app-info', requireLogin, (_req, res) => res.json({ version: requir
 app.get('/api/health', async (req, res) => {
   try {
     await client.db().command({ ping: 1 });
-    res.json({ app: 'rmt-sales', ready: true, storage: process.env.RMT_STORAGE === 'sqlite' ? 'sqlite' : 'mongodb', instance: process.env.RMT_INSTANCE || null });
+    res.json({ app: 'rmt-sales', ready: true, version, businessState: true, storage: process.env.RMT_STORAGE === 'sqlite' ? 'sqlite' : 'mongodb', instance: process.env.RMT_INSTANCE || null });
   } catch { res.status(503).json({ app: 'rmt-sales', ready: false }); }
 });
-app.use('/api/state', requireLogin);
+const stateRoutes = ['/api/state', '/api/business-state'];
+app.use(stateRoutes, requireLogin);
+app.use(stateRoutes, (req, res, next) => {
+  const id = req.query.business === undefined ? 'meatshop' : req.query.business;
+  if (typeof id !== 'string' || !Object.hasOwn(businesses, id)) return res.status(400).json({ error: 'Choose a valid business.' });
+  req.business = businesses[id];
+  next();
+});
 const collection = () => client.db(process.env.MONGODB_DB || 'sales').collection('app_state');
-app.get('/api/state', async (req, res) => {
+app.get(stateRoutes, async (req, res) => {
   try {
-    const doc = await collection().findOne({ _id: 'main' });
+    const doc = await collection().findOne({ _id: req.business.documentId });
     // A new desktop installation must not seed sample stock or import stale browser data.
-    const empty = process.env.RMT_STORAGE === 'sqlite' ? { inventory: [], logs: [], workbookArchives: [] } : null;
-    res.json({ state: doc?.state || empty, revision: doc?.revision || 0 });
+    const empty = process.env.RMT_STORAGE === 'sqlite' || req.business.id === 'trading' ? { inventory: [], logs: [], workbookArchives: [] } : null;
+    res.json({ state: doc?.state || empty, revision: doc?.revision || 0, businessId: req.business.id });
   }
   catch { res.status(503).json({ error: 'The local database is unavailable.' }); }
 });
-app.put('/api/state', async (req, res) => {
+app.put(stateRoutes, async (req, res) => {
   const { state, revision } = req.body || {};
+  if (req.body?.businessId !== undefined && req.body.businessId !== req.business.id) return res.status(400).json({ error: 'The records belong to a different business.' });
   if (!state || !Array.isArray(state.inventory) || !Array.isArray(state.logs) || !Array.isArray(state.workbookArchives) || !Number.isInteger(revision) || revision < 0) return res.status(400).json({ error: 'Invalid application data.' });
   try {
     if (revision === 0) {
-      await collection().insertOne({ _id: 'main', revision: 1, state, updatedAt: new Date() });
+      await collection().insertOne({ _id: req.business.documentId, revision: 1, state, updatedAt: new Date() });
     } else {
-      const result = await collection().updateOne({ _id: 'main', revision }, { $set: { state, updatedAt: new Date() }, $inc: { revision: 1 } });
+      const result = await collection().updateOne({ _id: req.business.documentId, revision }, { $set: { state, updatedAt: new Date() }, $inc: { revision: 1 } });
       if (!result.matchedCount) return res.status(409).json({ error: 'Data changed in another tab. Export your changes, then reload.' });
     }
     res.json({ revision: revision + 1 });

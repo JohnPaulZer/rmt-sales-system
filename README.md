@@ -8,11 +8,21 @@ Read [README-DESKTOP-OFFLINE.md](README-DESKTOP-OFFLINE.md) for installation, da
 
 ## Install on another computer
 
-Copy `dist/RickysMeatShop-Setup-1.3.0-x64.exe` to the other computer and run it. Leave the desktop shortcut selected. First launch opens a window to configure the single login account, then opens the desktop app window. Subsequent launches only require the shortcut. Installation is per Windows user and requires no internet downloads on the receiving computer.
+Copy `dist/RickysMeatShop-Setup-2.2.0-x64.exe` to the other computer and run it. Leave the desktop shortcut selected. First launch opens a window to configure the single login account, then opens the desktop app window. Subsequent launches only require the shortcut. Installation is per Windows user and requires no internet downloads on the receiving computer.
 
 The installer contains no private shop records or credentials. To transfer existing MongoDB records, export a backup from the old system and use **Import Excel Files → Replace Current Inventory → Import All Sheets** on the new empty installation. Set the login and global preferences separately. Full instructions are in the desktop guide.
 
 ## Architecture and existing data
+
+Version 2.2 adds **Sales by item** to **Daily Sales** in Ricky's Meatshop. Select a product to see its receipts for the chosen day. The report groups recorded item totals by product name and uses the prices saved at checkout. When a discount or extra charge changes the receipt total, the report shows both gross and net sales. It splits the adjustment in proportion to each item's value and distributes leftover centavos by largest remainder. Receipts without enough item details, including plain Excel log imports, contribute to the daily total and are listed separately from product totals.
+
+Version 2.1 adds **Daily Sales** to Ricky's Meatshop. The calendar groups completed sales by date in Asia/Manila and shows transaction counts. Select a day to review net sales, weight sold and the individual transactions, or choose **Today**. The report reads existing logs and works offline. Undoing a sale removes it from the report. Stock adjustments are excluded. Imported SALE rows use the recorded amount and weight, with a notice for missing values or unrecognized dates. The tab is unavailable in Trading. Run `npm run test:daily-sales` to check date handling, daily totals, sales and undo, and business visibility.
+
+Version 2.0 adds a **Business** selector for **Ricky's Meatshop** and **Ricky Meatshop Trading**. Each has independent stock, sales, logs, totals, original workbooks, and Excel backups. Existing records remain with Ricky's Meatshop; Trading starts empty. Both businesses share the login, appearance, app updates, and default low-stock preference. No internet connection is needed to switch or use either business.
+
+The original shop retains the `app_state` document with ID `main`. Trading uses the `trading` document in the same database, with its own revision counter. The existing `/api/state` endpoint defaults to the original shop for compatibility. Trading uses `/api/business-state?business=trading`, a separate endpoint that older servers do not support, and verifies the business ID in the response. Invalid business IDs and mismatched request business IDs are rejected. The frontend also uses separate browser backup keys. Switching waits for queued saves and settings requests, blocks unfinished carts, and reloads the selected business to clear forms and previews after confirmation.
+
+Exports include business metadata and a business-specific filename. A backup can be restored only in its matching business; backups made before version 2.0 belong to the original shop. Ordinary stock spreadsheets can be imported into either selected business. A full desktop data-folder backup preserves both businesses together. Run `npm run test:businesses` for isolation, legacy records, backup restores, switch guards, restart persistence and mobile layout checks using temporary data and blocked external requests.
 
 ```text
 Desktop shortcut -> RickysMeatShop.exe (Electron window)
@@ -40,7 +50,7 @@ On the original workspace, `npm run build:desktop` uses `.local/build-tools/inno
 
 The builder verifies the Node archive against official SHA-256 checksums, builds local CSS, stages an explicit allowlist of app files, installs production dependencies, includes licenses and compiles the installer. It never packages `.local`, real credentials or shop databases. Staging is kept under `.local` for inspection; `build-info.json` records the runtime version/checksum.
 
-Outputs are `dist/RickysMeatShop-Setup-1.3.0-x64.exe` and its `.sha256` checksum file. `dist/` is ignored by Git. The installer is unsigned; code-sign distribution releases where a trusted publisher is required.
+Outputs are `dist/RickysMeatShop-Setup-2.2.0-x64.exe` and its `.sha256` checksum file. `dist/` is ignored by Git. The installer is unsigned. Sign distribution releases where a trusted publisher is required.
 
 ### Publish desktop updates
 
@@ -74,6 +84,8 @@ npm run start:desktop
 ```
 
 Skip account configuration if keeping `.local/auth.json`. The source shortcut and `npm run start:desktop` open Electron using the existing Node/MongoDB account and database at port 3000. The source server and MongoDB remain running when that window closes; the installed SQLite app owns and stops its own server. `npm run start:local` retains browser access for development. `npm start` starts only the server. Do not open `sales.html` directly. The launcher reuses MongoDB on port 27017 or starts the installed server using `.local/mongodb`.
+
+From 2.0.1, the source launcher checks the background server's version and business support before reusing it. After an update, it replaces an outdated Node server only when that process owns the app port and runs this workspace's `server.js`. Other applications are left alone. This prevents an old background process from serving new interface files without the Trading API. Close and reopen the source app after updating; your saved MongoDB records remain intact. `npm run test:source-launcher` exercises replacement, reuse and process ownership with isolated fixture servers.
 
 For SQLite development, use Node 24, set `RMT_STORAGE=sqlite`, and point `RMT_DATA_DIR` and `RMT_AUTH_FILE` to isolated data/account paths before `npm start`. Never point tests at real records.
 

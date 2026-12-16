@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="css/theme.css?v=animated-reveal-2" />
   <link rel="stylesheet" href="css/dialogs.css?v=1" />
   <link rel="stylesheet" href="css/walkthrough.css?v=2" />
+  <link rel="stylesheet" href="css/daily-sales.css?v=2" />
 </head>
 <body class="magenta-orb-grid text-stone-800 font-sans antialiased min-h-screen flex flex-col">
   <script src="js/loading.js?v=3"></script>
@@ -60,7 +61,7 @@
       <div class="flex items-center gap-3">
         <img src="assets/rickys-meat-shop-logo.png" alt="Ricky's Meat Shop logo" width="80" height="80" class="w-20 h-20 rounded-2xl bg-stone-950 object-contain p-1 shrink-0 ring-1 ring-accent-200" />
         <div>
-          <h1 class="text-lg sm:text-xl font-bold text-stone-900 leading-tight">Ricky’s Meat Shop</h1>
+          <h1 data-business-name class="text-lg sm:text-xl font-bold text-stone-900 leading-tight">Ricky's Meatshop</h1>
           <p class="text-xs text-stone-500 mt-1">Inventory &amp; Sales</p>
         </div>
       </div>
@@ -91,6 +92,14 @@
       </div>
     </div>
 
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-3 flex flex-wrap items-center gap-3">
+      <label for="businessSelector" class="text-sm font-semibold text-stone-700">Business</label>
+      <select id="businessSelector" class="px-3 py-2 text-sm rounded-xl border border-stone-300 bg-white text-stone-900">
+        <option value="meatshop">Ricky's Meatshop</option>
+        <option value="trading">Ricky Meatshop Trading</option>
+      </select>
+      <p class="text-xs text-stone-500">Inventory, sales, logs, and Excel backups are separate for each business.</p>
+    </div>
     <!-- Navigation Tabs -->
     <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex gap-1 overflow-x-auto border-t border-stone-100 pt-1">
       <button
@@ -108,6 +117,7 @@
         Compute Sales
         <span id="cartBadge" class="hidden px-1.5 py-0.5 text-xs font-bold bg-brand-600 text-white rounded-full">0</span>
       </button>
+      <button id="dailySalesNav" hidden type="button" data-tab="daily-sales" class="tab-btn hidden px-4 py-2.5 text-sm font-semibold rounded-t-xl border-b-2 transition whitespace-nowrap cursor-pointer">Daily Sales</button>
       <button
         type="button"
         data-tab="logs"
@@ -447,8 +457,52 @@
     </section>
 
     <!-- ========================================================= -->
-    <!-- TAB 3: SALES & STOCK LOGS                                 -->
+    <!-- DAILY SALES (Ricky's Meatshop only)                        -->
     <!-- ========================================================= -->
+    <section id="tab-daily-sales" class="tab-panel hidden space-y-5" aria-labelledby="dailySalesTitle">
+      <div><h2 id="dailySalesTitle" class="text-xl font-bold text-stone-900">Daily Sales</h2><p class="text-sm text-stone-500 mt-1">Choose a date to see sales for that day in Philippine time.</p></div>
+      <div class="daily-sales-layout">
+        <div class="bg-white rounded-2xl border border-stone-200 p-4 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <button id="dailySalesPrev" type="button" class="px-3 py-2 rounded-xl bg-stone-100 text-stone-700 cursor-pointer" aria-label="Previous month">&#8249;</button>
+            <h3 id="dailySalesMonth" class="text-base font-bold text-stone-900" aria-live="polite"></h3>
+            <button id="dailySalesNext" type="button" class="px-3 py-2 rounded-xl bg-stone-100 text-stone-700 cursor-pointer" aria-label="Next month">&#8250;</button>
+          </div>
+          <div class="daily-sales-grid text-center text-xs font-semibold text-stone-500" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
+          <div id="dailySalesCalendar" class="daily-sales-grid" role="group" aria-label="Choose a sales date"></div>
+          <div class="flex flex-wrap items-end gap-2">
+            <div><label for="dailySalesDate" class="block text-xs font-semibold text-stone-700 mb-1">Sales date</label><input id="dailySalesDate" type="date" min="1900-01-01" max="9999-12-31" class="px-3 py-2 rounded-xl border border-stone-300 bg-white text-sm" /></div>
+            <button id="dailySalesToday" type="button" class="px-3 py-2 bg-stone-100 text-stone-700 rounded-xl text-sm font-semibold cursor-pointer">Today</button>
+          </div>
+          <p class="text-xs text-stone-500">The number below each date shows how many sales were completed.</p>
+        </div>
+        <div class="daily-sales-results space-y-4">
+          <h3 id="dailySalesSelectedDate" class="text-lg font-bold text-stone-900" aria-live="polite"></h3>
+          <div class="daily-sales-totals" role="status" aria-live="polite">
+            <div class="bg-white border border-stone-200 rounded-2xl p-4"><p class="text-xs text-stone-500">Net sales for this day</p><p id="dailySalesTotal" class="text-2xl font-bold text-brand-700 mt-1">&#8369;0.00</p></div>
+            <div class="bg-white border border-stone-200 rounded-2xl p-4"><p class="text-xs text-stone-500">Sales transactions</p><p id="dailySalesCount" class="text-2xl font-bold text-stone-900 mt-1">0</p></div>
+            <div class="bg-white border border-stone-200 rounded-2xl p-4"><p class="text-xs text-stone-500">Weight sold</p><p id="dailySalesWeight" class="text-2xl font-bold text-stone-900 mt-1">0 kg</p></div>
+          </div>
+          <p id="dailySalesNotice" class="text-sm text-stone-600" role="status"></p>
+          <section id="dailySalesItems" hidden aria-labelledby="dailySalesItemsTitle" class="bg-white rounded-2xl border border-stone-200 overflow-hidden text-sm">
+            <div class="px-4 py-3 flex flex-wrap items-center justify-between gap-1">
+              <h4 id="dailySalesItemsTitle" class="font-semibold text-stone-900">Sales by item</h4>
+              <p id="dailySalesItemsHint" class="text-xs text-stone-500">Select an item to see its receipts.</p>
+            </div>
+            <div id="dailySalesItemHead" class="daily-item-row bg-stone-50 text-xs font-semibold text-stone-500" aria-hidden="true">
+              <span>Item</span><span>Weight sold</span><span class="daily-item-gross">Gross sales</span><span>Net sales</span>
+            </div>
+            <div id="dailySalesItemList" class="divide-y divide-stone-100"></div>
+            <p id="dailySalesItemNotice" class="px-4 py-3 text-xs text-stone-600 border-t border-stone-100"></p>
+          </section>
+          <div class="bg-white rounded-2xl border border-stone-200 overflow-hidden"><div class="overflow-x-auto"><table class="daily-sales-table w-full text-left text-sm">
+            <caption class="text-left px-4 py-3 font-semibold text-stone-900">All transactions</caption>
+            <thead class="bg-stone-50 text-stone-500 text-xs"><tr><th scope="col" class="px-4 py-3">Time</th><th scope="col" class="px-4 py-3">Transaction</th><th scope="col" class="px-4 py-3 text-right">Weight</th><th scope="col" class="px-4 py-3 text-right">Net amount</th></tr></thead>
+            <tbody id="dailySalesTableBody" class="divide-y divide-stone-100"></tbody>
+          </table></div></div>
+        </div>
+      </div>
+    </section>
     <section id="tab-logs" class="tab-panel hidden space-y-4">
       <div class="bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden">
         <div class="p-4 sm:p-5 border-b border-stone-200 flex flex-wrap items-center justify-between gap-3">
@@ -664,7 +718,7 @@
             <p class="text-xs text-stone-500">Save status</p>
             <p id="databaseStatus" class="text-sm text-stone-700" role="status" aria-live="polite">Checking saved data...</p>
             <div class="flex flex-wrap gap-2"><button id="settingsExportBackup" type="button" class="px-4 py-2.5 bg-stone-900 text-white rounded-xl font-semibold text-sm cursor-pointer">Export backup</button><button id="settingsImportBackup" type="button" class="px-4 py-2.5 bg-stone-100 text-stone-700 rounded-xl font-semibold text-sm cursor-pointer">Open Excel import</button></div>
-            <p class="text-xs text-stone-500">Exports include inventory, logs, and retained workbooks. Login details and shop preferences are stored separately.</p>
+            <p class="text-xs text-stone-500">Exports include only <strong data-business-name>this business</strong>'s inventory, sales, logs, and retained workbooks. Login details and default stock alert preferences are shared by both businesses and are not included.</p>
             <button id="settingsCheckConnection" type="button" class="text-sm font-semibold text-brand-700 cursor-pointer">Check database connection</button>
             <p id="settingsConnectionMessage" class="text-sm text-stone-700" role="status" aria-live="polite"></p>
           </div>
@@ -921,6 +975,8 @@
   <!-- APPLICATION JAVASCRIPT                                    -->
   <!-- ========================================================= -->
   <script src="js/dialogs.js?v=1" defer></script>
+  <script src="js/businesses.js?v=1" defer></script>
+  <script src="js/business.js?v=1" defer></script>
   <script src="js/product-catalog.js" defer></script>
   <script src="js/excel-core.js" defer></script>
   <script src="js/excel-ui.js" defer></script>
@@ -928,6 +984,8 @@
   <script src="js/settings.js?v=1" defer></script>
   <script src="js/updates.js?v=1" defer></script>
   <script src="js/app.js" defer></script>
+  <script src="js/daily-sales-core.js?v=2" defer></script>
+  <script src="js/daily-sales.js?v=2" defer></script>
   <script src="js/walkthrough.js?v=2" defer></script>
   <script src="js/auth.js?v=remember-username-1" defer></script>
 </body>
